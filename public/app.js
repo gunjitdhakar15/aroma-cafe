@@ -208,7 +208,6 @@
     const path = location.pathname;
     const isHome = path === '/' && !location.search.includes('table=');
     const isMenu = path.startsWith('/track/') || (path === '/' && !isHome);
-    const isOrganizerView = state.organizer && (path.startsWith('/reception') || path.startsWith('/qrcodes'));
     const cfg = state.boot.config;
     $('#topbar').innerHTML = `
       <div class="container topbar-inner">
@@ -221,16 +220,6 @@
         </a>
         ${isHome ? '' : `
         <nav class="nav">
-          ${isMenu ? (state.tableLocked
-            ? `<span class="table-pill" title="Table locked from your QR">${icon('pin', 15)} Table <b>${esc(state.table)}</b></span>`
-            : `<label class="table-pill" title="Table number">${icon('pin', 15)} Table
-                <select id="table-select" aria-label="Select table">
-                  ${[...new Set([state.table, ...state.boot.tables])].map((t) =>
-                    `<option value="${esc(t)}" ${t === state.table ? 'selected' : ''}>${esc(t)}</option>`
-                  ).join('')}
-                </select>
-              </label>`) : ''}
-          <a class="nav-link ${isMenu ? 'active' : ''}" href="/?table=${encodeURIComponent(state.table)}" data-link>${icon('menu', 16)} <span class="nav-text">Menu</span></a>
           ${state.activeOrderId && !state.organizer ? `<a class="nav-link ${path.startsWith('/track/') ? 'active' : ''}" href="/track/${encodeURIComponent(state.activeOrderId)}" data-link>${icon('token', 16)} <span class="nav-text">My token</span></a>` : ''}
           ${state.organizer ? `
             <a class="nav-link ${path.startsWith('/reception') ? 'active' : ''}" href="/reception" data-link>${icon('reception', 16)} <span class="nav-text">Reception</span></a>
@@ -238,13 +227,6 @@
             <button class="nav-link" id="signout-btn" type="button" title="Sign out">${icon('close', 16)}</button>` : ''}
         </nav>`}
       </div>`;
-
-    const sel = $('#table-select');
-    if (sel) sel.addEventListener('change', (e) => {
-      state.table = e.target.value;
-      localStorage.setItem('aroma_table', state.table);
-      navigate(`/?table=${encodeURIComponent(state.table)}`);
-    });
     const out = $('#signout-btn');
     if (out) out.addEventListener('click', async () => {
       await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
@@ -311,17 +293,21 @@
         </div>
       </div>`;
     $('#home-customer').addEventListener('click', () => {
+      state.pickedTable = state.table;
       $('#home-card').innerHTML = `
         <div class="home-mark">${icon('brand', 52)}</div>
         <h1 class="home-title" style="font-size:32px">Your table</h1>
         <p class="home-tag">Choose where you're seated</p>
         <div class="table-picker" id="table-picker">
-          ${state.boot.tables.map((t) => `<button class="table-choice ${t === state.table ? 'selected' : ''}" data-table="${esc(t)}" type="button">${esc(t)}</button>`).join('')}
+          ${state.boot.tables.map((t) => `<button class="table-choice ${t === state.pickedTable ? 'selected' : ''}" data-table="${esc(t)}" type="button">${esc(t)}</button>`).join('')}
         </div>
-        <button class="btn btn-ghost btn-block" id="home-back" type="button" style="margin-top:16px">Back</button>`;
+        <button class="btn btn-primary btn-lg btn-block" id="table-next" type="button" style="margin-top:18px">Next ${icon('arrow', 16)}</button>
+        <button class="btn btn-ghost btn-block" id="home-back" type="button" style="margin-top:8px">Back</button>`;
       $('#table-picker').querySelectorAll('[data-table]').forEach((b) => b.addEventListener('click', () => {
-        navigate(`/?table=${encodeURIComponent(b.dataset.table)}`);
+        state.pickedTable = b.dataset.table;
+        $('#table-picker').querySelectorAll('[data-table]').forEach((x) => x.classList.toggle('selected', x === b));
       }));
+      $('#table-next').addEventListener('click', () => navigate(`/?table=${encodeURIComponent(state.pickedTable)}`));
       $('#home-back').addEventListener('click', renderHome);
     });
     $('#home-organizer').addEventListener('click', () => {
@@ -355,14 +341,8 @@
     $('#view').innerHTML = `
       <section class="hero container">
         <div class="hero-copy">
-          <span class="eyebrow">${icon('sparkle', 14)} ${esc(cfg.greeting)}</span>
           <h1>Good food, <em>zero waiting</em> in line.</h1>
           <p>Choose from your table. We'll call your token when it's ready.</p>
-          <div class="steps">
-            <div class="step"><b>1</b> Scan</div>
-            <div class="step"><b>2</b> Order</div>
-            <div class="step"><b>3</b> Get token</div>
-          </div>
         </div>
         <div class="hero-card">
           <div class="hc-top">
@@ -838,9 +818,7 @@
         : `On the way to Table ${order.table}.`;
     }
     const stepIndex = TIMELINE.findIndex(([s]) => s === order.status);
-    const msg = order.fulfillment === 'counter'
-      ? 'Show this token at the counter.'
-      : `Table ${esc(order.table)} · served to you`;
+    const msg = `Table ${esc(order.table)}${order.customerName ? ` · ${esc(order.customerName)}` : ''} · ${order.fulfillment === 'counter' ? 'Show this token at the counter.' : 'We will serve you at your table.'}`;
     $('#view').innerHTML = `
       <div class="container ticket-page">
         <div class="ticket-wrap">
