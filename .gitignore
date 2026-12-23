@@ -2,4 +2,6 @@ node_modules/
 data/
 tools/
 .env
+.dev.vars
+.wrangler/
 *.log

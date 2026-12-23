@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aroma-cafe",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-23",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "AROMA", "class_name": "AromaState" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AromaState"] }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

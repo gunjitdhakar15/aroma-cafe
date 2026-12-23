@@ -989,7 +989,7 @@
               <img src="/api/tables/${encodeURIComponent(t)}/qr.svg" alt="QR for ${esc(t)}" />
               <div class="qrc-hint">Scan to order</div>
               <div class="qrc-actions no-print">
-                <a class="btn btn-ghost btn-sm" href="/api/tables/${encodeURIComponent(t)}/qr.png" download>${icon('download', 14)} PNG</a>
+                <button class="btn btn-ghost btn-sm" data-png="${esc(t)}" type="button">${icon('download', 14)} PNG</button>
                 <button class="btn btn-ghost btn-sm" data-remove-table="${esc(t)}" type="button" title="Remove table">${icon('close', 14)}</button>
               </div>
             </div>`).join('')}
@@ -997,6 +997,7 @@
       </div>`;
 
     $('#print-qr').addEventListener('click', () => window.print());
+    $('#view').querySelectorAll('[data-png]').forEach((b) => b.addEventListener('click', () => downloadQrPng(b.dataset.png)));
     $('#add-table').addEventListener('click', async () => {
       const input = $('#new-table');
       const code = input.value.trim().toUpperCase();
@@ -1015,6 +1016,26 @@
     }));
   }
 
+  async function downloadQrPng(code) {
+    try {
+      const svg = await fetch(`/api/tables/${encodeURIComponent(code)}/qr.svg`).then((r) => r.text());
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+      const img = new Image();
+      await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 600;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, 600, 600);
+      ctx.drawImage(img, 0, 0, 600, 600);
+      URL.revokeObjectURL(url);
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `QR-${code}.png`;
+      a.click();
+    } catch (_) { toast('Could not download QR', 'error'); }
+  }
+
   async function saveTables(tables) {
     try {
       const data = await api('/api/tables', { method: 'POST', body: JSON.stringify({ tables }) });
@@ -1025,23 +1046,17 @@
     } catch (err) { toast(err.message, 'error'); }
   }
 
-  // ---------- Real-time events ----------
-  function connectEvents() {
-    const es = new EventSource('/api/events');
-    es.addEventListener('connected', () => { state.live = true; });
-    es.onerror = () => { state.live = false; };
-
-    es.addEventListener('order:new', (e) => {
-      const { order } = JSON.parse(e.data);
+  // ---------- Real-time events (WebSocket) ----------
+  function handleEvent(event, data) {
+    if (event === 'order:new') {
+      const { order } = data;
       state.orders = [order, ...state.orders.filter((o) => o.id !== order.id)];
       if (location.pathname.startsWith('/reception')) {
         paintReception();
         playChime();
       }
-    });
-
-    es.addEventListener('order:updated', (e) => {
-      const { order } = JSON.parse(e.data);
+    } else if (event === 'order:updated') {
+      const { order } = data;
       state.orders = state.orders.map((o) => (o.id === order.id ? order : o));
       if (location.pathname.startsWith('/reception')) {
         paintReception();
@@ -1053,29 +1068,34 @@
         paintTicket(order);
         if (order.status === 'called') toast(`Calling ${order.tokenLabel}`, 'success');
       }
-    });
-
-    es.addEventListener('announcement', (e) => {
-      const { text } = JSON.parse(e.data);
-      if (location.pathname.startsWith('/reception')) speak(text);
-    });
-
-    es.addEventListener('bell:new', (e) => {
-      const { bell } = JSON.parse(e.data);
-      state.bells = [...state.bells, bell];
+    } else if (event === 'announcement') {
+      if (location.pathname.startsWith('/reception')) speak(data.text);
+    } else if (event === 'bell:new') {
+      state.bells = [...state.bells, data.bell];
       if (location.pathname.startsWith('/reception')) { paintReception(); playChime(); }
-    });
-
-    es.addEventListener('bell:cleared', (e) => {
-      const { id } = JSON.parse(e.data);
-      state.bells = state.bells.filter((b) => b.id !== id);
+    } else if (event === 'bell:cleared') {
+      state.bells = state.bells.filter((b) => b.id !== data.id);
       if (location.pathname.startsWith('/reception')) paintReception();
-    });
-
-    es.addEventListener('tables:updated', (e) => {
-      state.boot.tables = JSON.parse(e.data).tables;
+    } else if (event === 'tables:updated') {
+      state.boot.tables = data.tables;
       if (location.pathname.startsWith('/qrcodes')) paintQrPage();
       renderTopbar();
+    }
+  }
+
+  function connectEvents() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${location.host}/api/events`);
+    ws.addEventListener('open', () => { state.live = true; });
+    ws.addEventListener('close', () => {
+      state.live = false;
+      setTimeout(connectEvents, 2500);
+    });
+    ws.addEventListener('message', (e) => {
+      try {
+        const msg = JSON.parse(e.data);
+        handleEvent(msg.event, msg.data);
+      } catch (_) {}
     });
   }
 
