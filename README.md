@@ -92,7 +92,15 @@ RAZORPAY_KEY_ID=rzp_test_...
 RAZORPAY_KEY_SECRET=...
 RAZORPAY_WEBHOOK_SECRET=...   # optional
 ```
-For the Worker, set these with `npx wrangler secret put <NAME>` (or as GitHub Action secrets for auto-deploy). Flow: `POST /api/payments/create` → Razorpay Checkout → `POST /api/payments/verify` (HMAC-SHA256) → token issued. Failed/cancelled payments never create an order or consume a token. Live keys require domain allowlisting in Razorpay.
+For the Worker, set test-mode secrets (they persist on the deployed Worker across GitHub Actions deploys):
+```bash
+npx wrangler secret put RAZORPAY_KEY_ID --env test
+npx wrangler secret put RAZORPAY_KEY_SECRET --env test
+npx wrangler secret put RAZORPAY_WEBHOOK_SECRET --env test   # optional
+```
+For production use `--env production` with live keys. Flow: `POST /api/payments/create` → Razorpay Checkout → `POST /api/payments/verify` (HMAC-SHA256) → token issued. Failed/cancelled payments never create an order or consume a token. Live keys require domain allowlisting in Razorpay.
+
+**To test a payment:** pick *Online* in the cart on `aroma-cafe-test`, then in Razorpay Checkout use test UPI `success@razorpay` or test card `4111 1111 1111 1111` (any future expiry, any CVV). You'll get a green **Paid** chip on the token and on reception.
 
 ## Organizer login
 
