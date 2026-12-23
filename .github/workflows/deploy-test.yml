@@ -2,7 +2,7 @@ name: Deploy Test
 
 on:
   push:
-    branches: [test]
+    branches: [test-aroma]
   workflow_dispatch:
 
 jobs:
