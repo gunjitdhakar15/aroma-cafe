@@ -45,7 +45,7 @@ Test orders, token counters and QR codes never mix with production. Flow: deploy
 
 ## Flow
 
-0. **Aroma Home** (`/`) — first landing page with **Continue as customer** (no sign-in) and **Organizer login** (email + password). QR scans (`/?table=T04`) skip Home and open the customer menu directly.
+0. **Aroma Home** (`/`) — first landing page with **Continue as customer** (no sign-in) and **Reception** (email + password sign-in). QR scans (`/?table=T04`) skip Home and open the customer menu directly.
 1. **Print table QR codes** from `/qrcodes` (organizer only) and place one on each table. Each code opens `/?table=T04`.
 2. **Guest scans** → table pre-selected; browses 24 items, filters, chooses size/milk/extras and notes.
 3. **Cart** → picks **Table service** or **Counter pickup**, **Pay at counter** or **Pay online** (Razorpay), optional name.

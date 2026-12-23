@@ -305,7 +305,7 @@
           <p class="home-tag">${esc(state.boot.config.tagline)}</p>
           <div class="home-actions">
             <button class="btn btn-primary btn-lg btn-block" id="home-customer" type="button">${icon('menu', 18)} Continue as customer</button>
-            <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Organizer login</button>
+            <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Reception</button>
             ${state.organizer ? '<a class="btn btn-dark btn-block" href="/reception" data-link>Open reception</a>' : ''}
           </div>
         </div>
@@ -328,7 +328,7 @@
       $('#home-card').innerHTML = `
         <div class="home-mark">${icon('brand', 52)}</div>
         <h1 class="home-title" style="font-size:32px">${esc(state.boot.config.cafeName)}</h1>
-        <p class="home-tag">Organizer sign in</p>
+        <p class="home-tag">Reception sign in</p>
         ${loginFormHtml('/reception', true)}`;
       bindLoginForm('/reception', renderHome);
     });
@@ -341,7 +341,7 @@
         <div class="home-card">
           <div class="home-mark">${icon('brand', 52)}</div>
           <h1 class="home-title" style="font-size:32px">${esc(state.boot.config.cafeName)}</h1>
-          <p class="home-tag">Organizer sign in</p>
+          <p class="home-tag">Reception sign in</p>
           ${loginFormHtml(redirectTo)}
         </div>
       </div>`;
