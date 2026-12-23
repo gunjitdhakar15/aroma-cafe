@@ -68,7 +68,7 @@
   function saveCart() {
     localStorage.setItem('aroma_cart', JSON.stringify(state.cart));
     renderCartBar();
-    renderMenuCards();
+    syncMenuCartControls();
   }
 
   function cartCount() { return state.cart.reduce((n, c) => n + c.quantity, 0); }
@@ -336,7 +336,6 @@
 
   // ---------- Menu view ----------
   function renderMenu() {
-    $('#cart-bar').innerHTML = '';
     const cfg = state.boot.config;
     $('#view').innerHTML = `
       <section class="hero container">
@@ -391,15 +390,21 @@
     });
     $('#category-rail').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-cat]');
-      if (!btn) return;
+      if (!btn || state.category === btn.dataset.cat) return;
       state.category = btn.dataset.cat;
-      renderMenu();
+      $('#category-rail').querySelectorAll('[data-cat]').forEach((el) => {
+        el.classList.toggle('active', el.dataset.cat === state.category);
+      });
+      renderMenuCards();
     });
     $('#filter-group').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-filter]');
-      if (!btn) return;
+      if (!btn || state.filter === btn.dataset.filter) return;
       state.filter = btn.dataset.filter;
-      renderMenu();
+      $('#filter-group').querySelectorAll('[data-filter]').forEach((el) => {
+        el.classList.toggle('active', el.dataset.filter === state.filter);
+      });
+      renderMenuCards();
     });
     $('#open-cart-btn').addEventListener('click', openCartDrawer);
     renderMenuCards();
@@ -419,6 +424,39 @@
     });
   }
 
+  function itemCartQty(itemId) {
+    return state.cart.filter((c) => c.itemId === itemId).reduce((n, c) => n + c.quantity, 0);
+  }
+
+  function dishActionHtml(item, inCart) {
+    return inCart
+      ? `<div class="qty-in-card"><button type="button" data-dec="${esc(item.id)}" aria-label="Remove one">${icon('minus', 14)}</button><span class="qty-val">${inCart}</span><button type="button" data-inc="${esc(item.id)}" aria-label="Add one">${icon('plus', 14)}</button></div>`
+      : `<button class="add-btn" data-add="${esc(item.id)}" type="button" aria-label="Add ${esc(item.name)}">${icon('plus', 18)}</button>`;
+  }
+
+  function syncMenuCartControls() {
+    const ctrlCount = $('#ctrl-cart-count');
+    if (ctrlCount) ctrlCount.textContent = cartCount();
+    const grid = $('#menu-grid');
+    if (!grid) return;
+    grid.querySelectorAll('.dish-card[data-item]').forEach((card) => {
+      const id = card.dataset.item;
+      const item = findItem(id);
+      if (!item) return;
+      const inCart = itemCartQty(id);
+      const slot = card.querySelector('.dish-action');
+      if (!slot) return;
+      const qtyEl = slot.querySelector('.qty-val');
+      if (inCart > 0 && qtyEl) {
+        if (qtyEl.textContent !== String(inCart)) qtyEl.textContent = String(inCart);
+      } else if (inCart === 0 && slot.querySelector('.add-btn')) {
+        // Keep existing add button node intact
+      } else {
+        slot.innerHTML = dishActionHtml(item, inCart);
+      }
+    });
+  }
+
   function renderMenuCards() {
     const grid = $('#menu-grid');
     if (!grid) return;
@@ -435,7 +473,7 @@
     }
 
     grid.innerHTML = list.map((item) => {
-      const inCart = state.cart.filter((c) => c.itemId === item.id).reduce((n, c) => n + c.quantity, 0);
+      const inCart = itemCartQty(item.id);
       const best = item.tags.includes('Bestseller');
       return `
         <article class="dish-card" data-item="${esc(item.id)}">
@@ -451,9 +489,7 @@
             <p class="dish-desc">${esc(item.description)}</p>
             <div class="dish-foot">
               <div class="tags">${item.tags.filter((t) => t !== 'Bestseller').slice(0, 2).map((t) => `<span class="tag ${esc(t.toLowerCase())}">${esc(t)}</span>`).join('')}</div>
-              ${inCart
-                ? `<div class="qty-in-card"><button type="button" data-dec="${esc(item.id)}" aria-label="Remove one">${icon('minus', 14)}</button>${inCart}<button type="button" data-inc="${esc(item.id)}" aria-label="Add one">${icon('plus', 14)}</button></div>`
-                : `<button class="add-btn" data-add="${esc(item.id)}" type="button" aria-label="Add ${esc(item.name)}">${icon('plus', 18)}</button>`}
+              <div class="dish-action" style="flex:0 0 auto;display:flex">${dishActionHtml(item, inCart)}</div>
             </div>
           </div>
         </article>`;
@@ -490,6 +526,24 @@
     renderItemModal();
   }
 
+  function updateItemModal() {
+    const item = state.modalItem;
+    if (!item) return;
+    const modal = $('#modal-root').querySelector('.modal');
+    if (!modal) return renderItemModal();
+    const unit = computeUnitPrice(item, state.modalSelections);
+    modal.querySelectorAll('.option-pill').forEach((pill) => {
+      const cur = state.modalSelections[pill.dataset.group];
+      const selected = Array.isArray(cur) ? cur.includes(pill.dataset.opt) : cur === pill.dataset.opt;
+      pill.classList.toggle('selected', selected);
+      pill.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+    const qtyEl = $('#modal-qty');
+    if (qtyEl) qtyEl.textContent = state.modalQty;
+    const addBtn = $('#modal-add');
+    if (addBtn) addBtn.textContent = `Add · ${money(unit * state.modalQty)}`;
+  }
+
   function renderItemModal() {
     const item = state.modalItem;
     if (!item) return;
@@ -510,7 +564,7 @@
                   ${group.options.map((opt) => {
                     const cur = state.modalSelections[group.id];
                     const selected = Array.isArray(cur) ? cur.includes(opt.id) : cur === opt.id;
-                    return `<button type="button" class="option-pill ${selected ? 'selected' : ''}" data-group="${esc(group.id)}" data-opt="${esc(opt.id)}" data-multi="${group.multiple ? '1' : '0'}">
+                    return `<button type="button" class="option-pill ${selected ? 'selected' : ''}" aria-pressed="${selected ? 'true' : 'false'}" data-group="${esc(group.id)}" data-opt="${esc(opt.id)}" data-multi="${group.multiple ? '1' : '0'}">
                       ${esc(opt.label)}${opt.price ? `<small>+${money(opt.price)}</small>` : ''}
                     </button>`;
                   }).join('')}
@@ -536,8 +590,8 @@
 
     $('#item-overlay').addEventListener('click', (e) => { if (e.target.id === 'item-overlay') closeModal(); });
     $('#close-modal').addEventListener('click', closeModal);
-    $('#modal-dec').addEventListener('click', () => { state.modalQty = Math.max(1, state.modalQty - 1); renderItemModal(); });
-    $('#modal-inc').addEventListener('click', () => { state.modalQty = Math.min(20, state.modalQty + 1); renderItemModal(); });
+    $('#modal-dec').addEventListener('click', () => { state.modalQty = Math.max(1, state.modalQty - 1); updateItemModal(); });
+    $('#modal-inc').addEventListener('click', () => { state.modalQty = Math.min(20, state.modalQty + 1); updateItemModal(); });
     $('#item-notes').addEventListener('input', (e) => { state.modalNotes = e.target.value; });
     $('#modal-add').addEventListener('click', () => {
       addToCart(item, state.modalSelections, state.modalQty, state.modalNotes.trim());
@@ -557,7 +611,7 @@
         } else {
           state.modalSelections[g] = o;
         }
-        renderItemModal();
+        updateItemModal();
       });
     });
   }
@@ -568,15 +622,24 @@
   function renderCartBar() {
     const wrap = $('#cart-bar');
     if (!wrap) return;
-    if (!cartCount() || location.pathname.startsWith('/reception') || location.pathname.startsWith('/qrcodes') || location.pathname.startsWith('/track/')) {
+    const count = cartCount();
+    if (!count || location.pathname.startsWith('/reception') || location.pathname.startsWith('/qrcodes') || location.pathname.startsWith('/track/')) {
       wrap.innerHTML = '';
+      return;
+    }
+    const existing = wrap.querySelector('.cart-bar');
+    if (existing) {
+      const qtyEl = existing.querySelector('.cb-qty');
+      if (qtyEl) qtyEl.textContent = count;
+      const textEl = existing.querySelector('.cb-text');
+      if (textEl) textEl.innerHTML = `${count} item${count > 1 ? 's' : ''} <small>${money(cartTotal())}</small>`;
       return;
     }
     wrap.innerHTML = `
       <div class="cart-bar-wrap">
         <div class="cart-bar">
-          <div class="cb-qty">${cartCount()}</div>
-          <div class="cb-text">${cartCount()} item${cartCount() > 1 ? 's' : ''} <small>${money(cartTotal())}</small></div>
+          <div class="cb-qty">${count}</div>
+          <div class="cb-text">${count} item${count > 1 ? 's' : ''} <small>${money(cartTotal())}</small></div>
           <button class="btn btn-primary" id="cart-bar-btn" type="button">Order ${icon('arrow', 15)}</button>
         </div>
       </div>`;
@@ -584,13 +647,54 @@
   }
 
   function openCartDrawer() {
+    if (!cartCount()) { toast('Order is empty'); return; }
+    if ($('#drawer-overlay')) { updateCartDrawer(); return; }
     renderCartDrawer();
   }
 
   function closeDrawer() { $('#drawer-root').innerHTML = ''; }
 
+  function updateCartDrawer() {
+    const overlay = $('#drawer-overlay');
+    if (!overlay) return renderCartDrawer();
+    if (!cartCount()) { closeDrawer(); return; }
+    const cfg = state.boot.config;
+    const subtotal = cartTotal();
+    const tax = Math.round(subtotal * cfg.taxRate);
+
+    const itemsBox = $('#drawer-items');
+    if (itemsBox) {
+      const byUid = new Map(state.cart.map((line) => [line.uid, line]));
+      itemsBox.querySelectorAll('[data-cart-line]').forEach((row) => {
+        const line = byUid.get(row.dataset.cartLine);
+        if (!line) { row.remove(); return; }
+        const qtyEl = row.querySelector('.ci-qty');
+        if (qtyEl && qtyEl.textContent !== String(line.quantity)) qtyEl.textContent = line.quantity;
+        const totEl = row.querySelector('.ci-total');
+        const nextTotal = money(line.unitPrice * line.quantity);
+        if (totEl && totEl.textContent !== nextTotal) totEl.textContent = nextTotal;
+      });
+    }
+
+    overlay.querySelectorAll('[data-fulfill]').forEach((c) => {
+      c.classList.toggle('selected', c.dataset.fulfill === state.fulfillment);
+    });
+    overlay.querySelectorAll('[data-pay]').forEach((c) => {
+      c.classList.toggle('selected', c.dataset.pay === state.paymentMethod);
+    });
+
+    const subEl = $('#bill-subtotal');
+    if (subEl) subEl.textContent = money(subtotal);
+    const taxEl = $('#bill-tax');
+    if (taxEl) taxEl.textContent = money(tax);
+    const totalEl = $('#bill-total');
+    if (totalEl) totalEl.textContent = money(subtotal + tax);
+    const placeBtn = $('#place-order');
+    if (placeBtn && !placeBtn.disabled) placeBtn.textContent = `Place order · ${money(subtotal + tax)}`;
+  }
+
   function renderCartDrawer() {
-    if (!cartCount()) { toast('Order is empty'); return; }
+    if (!cartCount()) { closeDrawer(); return; }
     const cfg = state.boot.config;
     const subtotal = cartTotal();
     const tax = Math.round(subtotal * cfg.taxRate);
@@ -602,8 +706,9 @@
             <button class="btn-icon" id="close-drawer" type="button" aria-label="Close">${icon('close', 18)}</button>
           </div>
           <div class="drawer-body">
+            <div id="drawer-items">
             ${state.cart.map((line) => `
-              <div class="cart-item">
+              <div class="cart-item" data-cart-line="${esc(line.uid)}">
                 <div class="ci-emoji tint-${esc(line.tint)}">${icon(line.icon, 26)}</div>
                 <div class="ci-main">
                   <div class="ci-name">${esc(line.name)}</div>
@@ -611,13 +716,14 @@
                   ${line.notes ? `<div class="ci-notes">“${esc(line.notes)}”</div>` : ''}
                   <div class="ci-bottom">
                     <div class="mini-stepper">
-                      <button type="button" data-ci-dec="${line.uid}">${icon('minus', 13)}</button>${line.quantity}
-                      <button type="button" data-ci-inc="${line.uid}">${icon('plus', 13)}</button>
+                      <button type="button" data-ci-dec="${esc(line.uid)}">${icon('minus', 13)}</button><span class="ci-qty">${line.quantity}</span>
+                      <button type="button" data-ci-inc="${esc(line.uid)}">${icon('plus', 13)}</button>
                     </div>
-                    <b>${money(line.unitPrice * line.quantity)}</b>
+                    <b class="ci-total">${money(line.unitPrice * line.quantity)}</b>
                   </div>
                 </div>
               </div>`).join('')}
+            </div>
 
             <div style="margin-top:20px">
               <span class="field-label">Service</span>
@@ -652,9 +758,9 @@
             </div>
           </div>
           <div class="drawer-foot">
-            <div class="bill-row"><span>Subtotal</span><span>${money(subtotal)}</span></div>
-            <div class="bill-row"><span>Taxes (${Math.round(cfg.taxRate * 100)}%)</span><span>${money(tax)}</span></div>
-            <div class="bill-row total"><span>Total</span><span>${money(subtotal + tax)}</span></div>
+            <div class="bill-row"><span>Subtotal</span><span id="bill-subtotal">${money(subtotal)}</span></div>
+            <div class="bill-row"><span>Taxes (${Math.round(cfg.taxRate * 100)}%)</span><span id="bill-tax">${money(tax)}</span></div>
+            <div class="bill-row total"><span>Total</span><span id="bill-total">${money(subtotal + tax)}</span></div>
             <button class="btn btn-primary btn-lg btn-block" id="place-order" type="button" style="margin-top:14px">
               Place order · ${money(subtotal + tax)}
             </button>
@@ -665,16 +771,22 @@
     $('#drawer-overlay').addEventListener('click', (e) => { if (e.target.id === 'drawer-overlay') closeDrawer(); });
     $('#close-drawer').addEventListener('click', closeDrawer);
     $('#customer-name').addEventListener('input', (e) => { state.customerName = e.target.value; });
-    $('#drawer-root').querySelectorAll('[data-ci-inc]').forEach((b) => b.addEventListener('click', () => changeCartLine(b.dataset.ciInc, 1)));
-    $('#drawer-root').querySelectorAll('[data-ci-dec]').forEach((b) => b.addEventListener('click', () => changeCartLine(b.dataset.ciDec, -1)));
+    $('#drawer-items').addEventListener('click', (e) => {
+      const inc = e.target.closest('[data-ci-inc]');
+      if (inc) { changeCartLine(inc.dataset.ciInc, 1); return; }
+      const dec = e.target.closest('[data-ci-dec]');
+      if (dec) { changeCartLine(dec.dataset.ciDec, -1); }
+    });
     $('#drawer-root').querySelectorAll('[data-fulfill]').forEach((c) => c.addEventListener('click', () => {
+      if (state.fulfillment === c.dataset.fulfill) return;
       state.fulfillment = c.dataset.fulfill;
-      renderCartDrawer();
+      updateCartDrawer();
     }));
     $('#drawer-root').querySelectorAll('[data-pay]').forEach((c) => c.addEventListener('click', () => {
       if (c.dataset.pay === 'online' && !state.boot.payments.enabled) return;
+      if (state.paymentMethod === c.dataset.pay) return;
       state.paymentMethod = c.dataset.pay;
-      renderCartDrawer();
+      updateCartDrawer();
     }));
     $('#place-order').addEventListener('click', placeOrder);
   }
@@ -685,7 +797,7 @@
     state.cart[idx].quantity += delta;
     if (state.cart[idx].quantity <= 0) state.cart.splice(idx, 1);
     saveCart();
-    renderCartDrawer();
+    updateCartDrawer();
   }
 
   function loadRazorpayCheckout() {
@@ -811,6 +923,9 @@
   }
 
   function paintTicket(order) {
+    const sig = JSON.stringify(order);
+    const existingCard = $('#view').querySelector('.ticket-card');
+    if (existingCard && existingCard._sig === sig) return;
     const info = { ...(STATUS_INFO[order.status] || STATUS_INFO.new) };
     if (order.status === 'called') {
       info.sub = order.fulfillment === 'counter'
@@ -869,6 +984,8 @@
         </div>
       </div>`;
 
+    const card = $('#view').querySelector('.ticket-card');
+    if (card) card._sig = sig;
     $('#bell-btn').addEventListener('click', async () => {
       try {
         await api(`/api/orders/${encodeURIComponent(order.id)}/bell`, { method: 'POST', body: '{}' });
@@ -894,6 +1011,32 @@
     } catch (err) { toast(err.message, 'error'); }
   }
 
+  function callingBannerHtml(calling) {
+    return `
+        <div class="calling-banner ${calling ? '' : 'idle'}">
+          <div>
+            <div class="cb-kicker">${calling ? `${icon('bell', 13)} Now calling` : 'Idle'}</div>
+            <div class="cb-token">${calling ? esc(calling.tokenLabel) : '—'}</div>
+            <div class="cb-msg">${calling ? `${calling.fulfillment === 'counter' ? 'Collect at counter' : `Table ${esc(calling.table)} · Serving`}${calling.customerName ? ` · ${esc(calling.customerName)}` : ''}` : ''}</div>
+          </div>
+          ${calling ? `
+            <div class="head-actions">
+              <button class="btn btn-ghost" id="reannounce" type="button">${icon('sound', 16)} Repeat</button>
+              <button class="btn btn-green" id="finish-calling" type="button">${icon('check', 16)} Served</button>
+            </div>` : ''}
+        </div>`;
+  }
+
+  function bellStripHtml(bells) {
+    return bells.length ? `
+          <div class="bell-strip">
+            ${bells.map((b) => `
+              <div class="bell-alert">${icon('bell', 15)} <span>${esc(b.table)} · ${esc(b.tokenLabel)} · ${elapsed(b.at)}</span>
+                <button type="button" data-dismiss-bell="${esc(b.id)}">Dismiss</button>
+              </div>`).join('')}
+          </div>` : '';
+  }
+
   function paintReception() {
     const orders = state.orders;
     const active = orders.filter((o) => !['served', 'cancelled'].includes(o.status));
@@ -917,83 +1060,158 @@
     else if (state.boardTab === 'completed') shown = orders.filter((o) => ['served', 'cancelled'].includes(o.status));
     else shown = orders;
 
-    $('#view').innerHTML = `
-      <div class="container">
+    let page = $('#view').querySelector('.reception-page');
+    if (!page) {
+      $('#view').innerHTML = `
+      <div class="container reception-page">
         <div class="page-head">
           <div>
             <span class="eyebrow">${icon('tray', 14)} Live</span>
             <h1 style="margin-top:8px">Reception</h1>
           </div>
           <div class="head-actions">
-            <button class="toggle-btn ${state.soundOn ? 'on' : ''}" id="sound-toggle" type="button">${icon('sound', 16)} Chime</button>
-            <button class="toggle-btn ${state.speechOn ? 'on' : ''}" id="speech-toggle" type="button">${icon('voice', 16)} Voice</button>
-            <button class="btn btn-primary" id="call-next" type="button" ${counts.ready ? '' : 'disabled'}>${icon('bell', 16)} Call next</button>
+            <button class="toggle-btn" id="sound-toggle" type="button">${icon('sound', 16)} Chime</button>
+            <button class="toggle-btn" id="speech-toggle" type="button">${icon('voice', 16)} Voice</button>
+            <button class="btn btn-primary" id="call-next" type="button">${icon('bell', 16)} Call next</button>
             <a class="btn btn-ghost" href="/qrcodes" data-link>${icon('qr', 16)} QR</a>
           </div>
         </div>
 
         <div class="stats-grid">
-          <div class="stat-card"><small>New</small><b>${counts.new}</b></div>
-          <div class="stat-card amber"><small>Preparing</small><b>${counts.preparing}</b></div>
-          <div class="stat-card accent"><small>Ready</small><b>${counts.ready + counts.called}</b></div>
-          <div class="stat-card green"><small>Served</small><b>${counts.served}</b></div>
+          <div class="stat-card"><small>New</small><b id="stat-new">0</b></div>
+          <div class="stat-card amber"><small>Preparing</small><b id="stat-preparing">0</b></div>
+          <div class="stat-card accent"><small>Ready</small><b id="stat-ready">0</b></div>
+          <div class="stat-card green"><small>Served</small><b id="stat-served">0</b></div>
         </div>
 
-        <div class="calling-banner ${calling ? '' : 'idle'}">
-          <div>
-            <div class="cb-kicker">${calling ? `${icon('bell', 13)} Now calling` : 'Idle'}</div>
-            <div class="cb-token">${calling ? esc(calling.tokenLabel) : '—'}</div>
-            <div class="cb-msg">${calling ? `${calling.fulfillment === 'counter' ? 'Collect at counter' : `Table ${esc(calling.table)} · Serving`}${calling.customerName ? ` · ${esc(calling.customerName)}` : ''}` : ''}</div>
-          </div>
-          ${calling ? `
-            <div class="head-actions">
-              <button class="btn btn-ghost" id="reannounce" type="button">${icon('sound', 16)} Repeat</button>
-              <button class="btn btn-green" id="finish-calling" type="button">${icon('check', 16)} Served</button>
-            </div>` : ''}
-        </div>
-
-        ${state.bells.length ? `
-          <div class="bell-strip">
-            ${state.bells.map((b) => `
-              <div class="bell-alert">${icon('bell', 15)} <span>${esc(b.table)} · ${esc(b.tokenLabel)} · ${elapsed(b.at)}</span>
-                <button type="button" data-dismiss-bell="${esc(b.id)}">Dismiss</button>
-              </div>`).join('')}
-          </div>` : ''}
+        <div id="calling-banner-slot"></div>
+        <div id="bell-strip-slot"></div>
 
         <div class="board-tabs">
-          ${tabs.map(([id, label, n]) => `<button class="board-tab ${state.boardTab === id ? 'active' : ''}" data-tab="${id}" type="button">${label}<span class="count">${n}</span></button>`).join('')}
+          ${tabs.map(([id, label, n]) => `<button class="board-tab" data-tab="${id}" type="button">${label}<span class="count">${n}</span></button>`).join('')}
         </div>
 
-        <div class="order-grid" id="order-grid">
-          ${shown.length ? shown.map(orderCardHtml).join('') : `
-            <div class="empty-state" style="grid-column:1/-1"><div class="big">${icon('coffee', 48)}</div><h3>No orders</h3></div>`}
-        </div>
+        <div class="order-grid" id="order-grid"></div>
       </div>`;
 
-    $('#sound-toggle').addEventListener('click', () => { state.soundOn = !state.soundOn; paintReception(); });
-    $('#speech-toggle').addEventListener('click', () => { state.speechOn = !state.speechOn; paintReception(); if (state.speechOn) speak('Voice announcements enabled'); });
-    $('#call-next').addEventListener('click', () => {
-      const next = [...orders].reverse().find((o) => o.status === 'ready');
-      if (next) changeStatus(next.id, 'called');
-    });
-    const reannounce = $('#reannounce');
-    if (reannounce) reannounce.addEventListener('click', () => {
-      playChime();
-      speak(`Token ${calling.tokenLabel}. ${calling.fulfillment === 'counter' ? 'Please collect your order at the counter.' : `Table ${calling.table}, your order is being served.`}`);
-    });
-    const finish = $('#finish-calling');
-    if (finish) finish.addEventListener('click', () => changeStatus(calling.id, 'served'));
+      page = $('#view').querySelector('.reception-page');
+      page.addEventListener('click', async (e) => {
+        if (e.target.closest('#sound-toggle')) {
+          state.soundOn = !state.soundOn;
+          paintReception();
+          return;
+        }
+        if (e.target.closest('#speech-toggle')) {
+          state.speechOn = !state.speechOn;
+          paintReception();
+          if (state.speechOn) speak('Voice announcements enabled');
+          return;
+        }
+        if (e.target.closest('#call-next')) {
+          const next = [...state.orders].reverse().find((o) => o.status === 'ready');
+          if (next) changeStatus(next.id, 'called');
+          return;
+        }
+        if (e.target.closest('#reannounce')) {
+          const cur = state.orders.find((o) => o.status === 'called');
+          if (cur) {
+            playChime();
+            speak(`Token ${cur.tokenLabel}. ${cur.fulfillment === 'counter' ? 'Please collect your order at the counter.' : `Table ${cur.table}, your order is being served.`}`);
+          }
+          return;
+        }
+        if (e.target.closest('#finish-calling')) {
+          const cur = state.orders.find((o) => o.status === 'called');
+          if (cur) changeStatus(cur.id, 'served');
+          return;
+        }
+        const tab = e.target.closest('[data-tab]');
+        if (tab) {
+          if (state.boardTab === tab.dataset.tab) return;
+          state.boardTab = tab.dataset.tab;
+          paintReception();
+          return;
+        }
+        const bell = e.target.closest('[data-dismiss-bell]');
+        if (bell) {
+          try { await api(`/api/bells/${encodeURIComponent(bell.dataset.dismissBell)}`, { method: 'DELETE' }); } catch (_) {}
+          return;
+        }
+        const statusBtn = e.target.closest('[data-status-btn]');
+        if (statusBtn) changeStatus(statusBtn.dataset.orderId, statusBtn.dataset.statusBtn);
+      });
+    }
 
-    $('#view').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
-      state.boardTab = b.dataset.tab;
-      paintReception();
-    }));
-    $('#view').querySelectorAll('[data-dismiss-bell]').forEach((b) => b.addEventListener('click', async () => {
-      try { await api(`/api/bells/${encodeURIComponent(b.dataset.dismissBell)}`, { method: 'DELETE' }); } catch (_) {}
-    }));
-    $('#view').querySelectorAll('[data-status-btn]').forEach((b) => b.addEventListener('click', () => {
-      changeStatus(b.dataset.orderId, b.dataset.statusBtn);
-    }));
+    $('#sound-toggle').classList.toggle('on', state.soundOn);
+    $('#speech-toggle').classList.toggle('on', state.speechOn);
+    $('#call-next').disabled = !counts.ready;
+
+    const setText = (sel, val) => {
+      const el = $(sel, page);
+      const s = String(val);
+      if (el && el.textContent !== s) el.textContent = s;
+    };
+    setText('#stat-new', counts.new);
+    setText('#stat-preparing', counts.preparing);
+    setText('#stat-ready', counts.ready + counts.called);
+    setText('#stat-served', counts.served);
+
+    const bannerSlot = $('#calling-banner-slot', page);
+    const nextBanner = callingBannerHtml(calling);
+    if (bannerSlot._html !== nextBanner) {
+      bannerSlot.innerHTML = nextBanner;
+      bannerSlot._html = nextBanner;
+    }
+
+    const bellSlot = $('#bell-strip-slot', page);
+    const nextBells = bellStripHtml(state.bells);
+    if (bellSlot._html !== nextBells) {
+      bellSlot.innerHTML = nextBells;
+      bellSlot._html = nextBells;
+    }
+
+    tabs.forEach(([id, , n]) => {
+      const btn = page.querySelector(`[data-tab="${id}"]`);
+      if (!btn) return;
+      btn.classList.toggle('active', state.boardTab === id);
+      const cnt = btn.querySelector('.count');
+      if (cnt && cnt.textContent !== String(n)) cnt.textContent = n;
+    });
+
+    const grid = $('#order-grid', page);
+    if (!shown.length) {
+      if (!grid.querySelector('.empty-state')) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="big">${icon('coffee', 48)}</div><h3>No orders</h3></div>`;
+      }
+      return;
+    }
+    const empty = grid.querySelector('.empty-state');
+    if (empty) empty.remove();
+
+    const existing = new Map();
+    grid.querySelectorAll('.order-card[data-order-id]').forEach((el) => existing.set(el.dataset.orderId, el));
+    const shownIds = new Set(shown.map((o) => o.id));
+    existing.forEach((el, id) => { if (!shownIds.has(id)) el.remove(); });
+
+    let cursor = grid.firstElementChild;
+    for (const o of shown) {
+      const html = orderCardHtml(o);
+      let el = existing.get(o.id);
+      if (el && el._html === html) {
+        if (el !== cursor) grid.insertBefore(el, cursor);
+        else cursor = cursor.nextElementSibling;
+      } else {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html.trim();
+        const nextEl = tmp.firstElementChild;
+        nextEl._html = html;
+        if (el) {
+          if (el === cursor) cursor = cursor.nextElementSibling;
+          el.remove();
+        }
+        grid.insertBefore(nextEl, cursor);
+      }
+    }
   }
 
   function orderCardHtml(o) {
@@ -1010,7 +1228,7 @@
     }[o.status] || '';
 
     return `
-      <article class="order-card status-${o.status}">
+      <article class="order-card status-${o.status}" data-order-id="${esc(o.id)}">
         <div class="oc-top">
           <div>
             <div class="oc-token">${esc(o.tokenLabel)}</div>
@@ -1040,6 +1258,8 @@
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
+      state.orders = state.orders.map((o) => (o.id === order.id ? order : o));
+      paintReception();
       if (status === 'ready' || status === 'called') playChime();
       if (status === 'called') {
         speak(`Token ${order.tokenLabel}. ${order.fulfillment === 'counter' ? 'Please collect your order at the counter.' : `Table ${order.table}, your order is being served.`}`);
@@ -1069,10 +1289,26 @@
     } catch (err) { toast(err.message, 'error'); }
   }
 
+  function qrCardHtml(t) {
+    return `
+            <div class="qr-card" data-table-code="${esc(t)}">
+              <div class="qrc-label">${esc(state.boot.config.cafeName)}</div>
+              <div class="qrc-table">${esc(t)}</div>
+              <img src="/api/tables/${encodeURIComponent(t)}/qr.svg" alt="QR for ${esc(t)}" />
+              <div class="qrc-hint">Scan to order</div>
+              <div class="qrc-actions no-print">
+                <button class="btn btn-ghost btn-sm" data-png="${esc(t)}" type="button">${icon('download', 14)} PNG</button>
+                <button class="btn btn-ghost btn-sm" data-remove-table="${esc(t)}" type="button" title="Remove table">${icon('close', 14)}</button>
+              </div>
+            </div>`;
+  }
+
   function paintQrPage() {
     const tables = state.boot.tables;
-    $('#view').innerHTML = `
-      <div class="container">
+    let grid = $('#view').querySelector('.qr-grid');
+    if (!grid) {
+      $('#view').innerHTML = `
+      <div class="container qr-page">
         <div class="page-head">
           <div>
             <span class="eyebrow">${icon('qr', 14)} Table codes</span>
@@ -1089,39 +1325,52 @@
           <button class="btn btn-ghost btn-sm" id="bulk-tables" type="button">T01–T20</button>
           <span class="qr-url">${esc(location.origin)}/</span>
         </div>
-        <div class="qr-grid">
-          ${tables.map((t) => `
-            <div class="qr-card">
-              <div class="qrc-label">${esc(state.boot.config.cafeName)}</div>
-              <div class="qrc-table">${esc(t)}</div>
-              <img src="/api/tables/${encodeURIComponent(t)}/qr.svg" alt="QR for ${esc(t)}" />
-              <div class="qrc-hint">Scan to order</div>
-              <div class="qrc-actions no-print">
-                <button class="btn btn-ghost btn-sm" data-png="${esc(t)}" type="button">${icon('download', 14)} PNG</button>
-                <button class="btn btn-ghost btn-sm" data-remove-table="${esc(t)}" type="button" title="Remove table">${icon('close', 14)}</button>
-              </div>
-            </div>`).join('')}
-        </div>
+        <div class="qr-grid"></div>
       </div>`;
 
-    $('#print-qr').addEventListener('click', () => window.print());
-    $('#view').querySelectorAll('[data-png]').forEach((b) => b.addEventListener('click', () => downloadQrPng(b.dataset.png)));
-    $('#add-table').addEventListener('click', async () => {
-      const input = $('#new-table');
-      const code = input.value.trim().toUpperCase();
-      if (!/^[A-Z0-9-]{1,12}$/.test(code)) return toast('Use a code like T13', 'error');
-      await saveTables([...tables, code]);
-    });
-    $('#new-table').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#add-table').click(); });
-    $('#bulk-tables').addEventListener('click', () => {
-      const bulk = Array.from({ length: 20 }, (_, i) => `T${String(i + 1).padStart(2, '0')}`);
-      saveTables([...new Set([...tables, ...bulk])]);
-    });
-    $('#view').querySelectorAll('[data-remove-table]').forEach((b) => b.addEventListener('click', async () => {
-      const code = b.dataset.removeTable;
-      if (!confirm(`Remove table ${code}?`)) return;
-      await saveTables(tables.filter((t) => t !== code));
-    }));
+      grid = $('#view').querySelector('.qr-grid');
+      $('#print-qr').addEventListener('click', () => window.print());
+      $('#add-table').addEventListener('click', async () => {
+        const input = $('#new-table');
+        const code = input.value.trim().toUpperCase();
+        if (!/^[A-Z0-9-]{1,12}$/.test(code)) return toast('Use a code like T13', 'error');
+        const ok = await saveTables([...state.boot.tables, code]);
+        if (ok) input.value = '';
+      });
+      $('#new-table').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#add-table').click(); });
+      $('#bulk-tables').addEventListener('click', () => {
+        const bulk = Array.from({ length: 20 }, (_, i) => `T${String(i + 1).padStart(2, '0')}`);
+        saveTables([...new Set([...state.boot.tables, ...bulk])]);
+      });
+      grid.addEventListener('click', async (e) => {
+        const png = e.target.closest('[data-png]');
+        if (png) { downloadQrPng(png.dataset.png); return; }
+        const rem = e.target.closest('[data-remove-table]');
+        if (rem) {
+          const code = rem.dataset.removeTable;
+          if (!confirm(`Remove table ${code}?`)) return;
+          await saveTables(state.boot.tables.filter((t) => t !== code));
+        }
+      });
+    }
+
+    const existing = new Map();
+    grid.querySelectorAll('.qr-card[data-table-code]').forEach((el) => existing.set(el.dataset.tableCode, el));
+    const tableSet = new Set(tables);
+    existing.forEach((el, code) => { if (!tableSet.has(code)) el.remove(); });
+
+    let cursor = grid.firstElementChild;
+    for (const t of tables) {
+      const el = existing.get(t);
+      if (el) {
+        if (el !== cursor) grid.insertBefore(el, cursor);
+        else cursor = cursor.nextElementSibling;
+      } else {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = qrCardHtml(t).trim();
+        grid.insertBefore(tmp.firstElementChild, cursor);
+      }
+    }
   }
 
   async function downloadQrPng(code) {
@@ -1149,9 +1398,12 @@
       const data = await api('/api/tables', { method: 'POST', body: JSON.stringify({ tables }) });
       state.boot.tables = data.tables;
       paintQrPage();
-      renderTopbar();
       toast('Updated', 'success');
-    } catch (err) { toast(err.message, 'error'); }
+      return true;
+    } catch (err) {
+      toast(err.message, 'error');
+      return false;
+    }
   }
 
   // ---------- Real-time events (WebSocket) ----------
@@ -1187,7 +1439,6 @@
     } else if (event === 'tables:updated') {
       state.boot.tables = data.tables;
       if (location.pathname.startsWith('/qrcodes')) paintQrPage();
-      renderTopbar();
     }
   }
 
