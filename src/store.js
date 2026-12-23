@@ -2,6 +2,7 @@ import qrcode from 'qrcode-generator';
 import { config, categories, items, optionGroups } from './menu.js';
 
 const VALID_STATUSES = ['new', 'preparing', 'ready', 'called', 'served', 'cancelled'];
+const SESSION_DAYS = 7;
 const enc = new TextEncoder();
 
 function json(data, status = 200, headers = {}) {
@@ -22,12 +23,40 @@ async function hmacHex(secret, message) {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+async function sha256Hex(value) {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(value))));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 function safeEqual(a, b) {
   const x = String(a || ''), y = String(b || '');
   if (x.length !== y.length) return false;
   let diff = 0;
   for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
   return diff === 0;
+}
+
+function readSessionCookie(request) {
+  const cookie = request.headers.get('cookie') || '';
+  const match = cookie.match(/(?:^|;\s*)aroma_session=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+async function verifySession(request, env) {
+  const token = readSessionCookie(request);
+  if (!token || !env.ORGANIZER_PASSWORD) return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [expiry, sig] = parts;
+  if (!/^\d+$/.test(expiry) || Number(expiry) < Date.now()) return false;
+  const expected = await hmacHex(env.SESSION_SECRET || env.ORGANIZER_PASSWORD, `aroma-organizer:${expiry}`);
+  return safeEqual(expected, sig);
+}
+
+function sessionHeader(expiryMs, env, secure) {
+  const expiry = String(expiryMs);
+  return hmacHex(env.SESSION_SECRET || env.ORGANIZER_PASSWORD, `aroma-organizer:${expiry}`)
+    .then((sig) => `aroma_session=${encodeURIComponent(`${expiry}.${sig}`)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`);
 }
 
 function announcementFor(order) {
@@ -116,11 +145,21 @@ export class AromaState {
     await this.ctx.storage.put('state', this.cache);
   }
 
-  broadcast(event, data) {
+  emitToTags(tags, event, data) {
     const payload = JSON.stringify({ event, data });
-    for (const ws of this.ctx.getWebSockets()) {
+    const sockets = new Set();
+    for (const tag of tags) for (const ws of this.ctx.getWebSockets(tag)) sockets.add(ws);
+    for (const ws of sockets) {
       try { ws.send(payload); } catch (_) {}
     }
+  }
+
+  broadcastOrganizer(event, data) {
+    this.emitToTags(['organizer'], event, data);
+  }
+
+  broadcastOrderUpdate(order) {
+    this.emitToTags(['organizer', `order:${order.id}`], 'order:updated', { order });
   }
 
   findOrder(key) {
@@ -168,13 +207,53 @@ export class AromaState {
     const method = request.method;
     const state = await this.load();
 
-    // Live updates over WebSocket
+    // ---------- Organizer auth ----------
+    if (path === '/api/auth/session' && method === 'GET') {
+      return json({ authenticated: await verifySession(request, this.env) });
+    }
+
+    if (path === '/api/auth/login' && method === 'POST') {
+      const { email, password } = await request.json().catch(() => ({}));
+      const wantEmail = this.env.ORGANIZER_EMAIL || '';
+      const wantPass = this.env.ORGANIZER_PASSWORD || '';
+      const secure = (request.headers.get('x-forwarded-proto') || url.protocol.replace(':', '')) === 'https';
+      if (!wantEmail || !wantPass) return json({ error: 'Organizer login is not configured.' }, 503);
+      const a = await sha256Hex(String(email || '').trim().toLowerCase());
+      const b = await sha256Hex(wantEmail.trim().toLowerCase());
+      const p = await sha256Hex(String(password || ''));
+      const q = await sha256Hex(wantPass);
+      if (!safeEqual(a, b) || !safeEqual(p, q)) {
+        return json({ error: 'Invalid email or password.' }, 401);
+      }
+      const cookie = await sessionHeader(Date.now() + SESSION_DAYS * 86400000, this.env, secure);
+      return json({ ok: true }, 200, { 'Set-Cookie': cookie });
+    }
+
+    if (path === '/api/auth/logout' && method === 'POST') {
+      return json({ ok: true }, 200, {
+        'Set-Cookie': 'aroma_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0',
+      });
+    }
+
+    // ---------- Live updates over WebSocket ----------
     if (path === '/api/events' && request.headers.get('Upgrade') === 'websocket') {
       const pair = new WebSocketPair();
-      this.ctx.acceptWebSocket(pair[1]);
+      const isOrg = url.searchParams.get('organizer') === '1' && await verifySession(request, this.env);
+      const tags = isOrg ? ['organizer'] : ['customer', `order:${url.searchParams.get('order') || ''}`];
+      this.ctx.acceptWebSocket(pair[1], tags);
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
     if (path === '/api/events') return json({ error: 'WebSocket connection required' }, 426);
+
+    // Organizer-only routes
+    const organizerOnly = path === '/api/orders' && method === 'GET'
+      || /^\/api\/orders\/[^/]+\/status$/.test(path)
+      || /^\/api\/bells\/[^/]+$/.test(path)
+      || path === '/api/tables'
+      || /^\/api\/tables\/[^/]+\/qr\.svg$/.test(path);
+    if (organizerOnly && !(await verifySession(request, this.env))) {
+      return json({ error: 'Organizer sign-in required.' }, 401);
+    }
 
     if (path === '/api/bootstrap' && method === 'GET') {
       return json({
@@ -196,7 +275,7 @@ export class AromaState {
       if (cleaned.length) {
         state.tables = cleaned;
         await this.save();
-        this.broadcast('tables:updated', { tables: state.tables });
+        this.broadcastOrganizer('tables:updated', { tables: state.tables });
       }
       return json({ tables: state.tables });
     }
@@ -207,7 +286,7 @@ export class AromaState {
       const proto = (request.headers.get('x-forwarded-proto') || url.protocol.replace(':', '') || 'https').split(',')[0].trim();
       const target = `${proto}://${request.headers.get('host') || url.host}/?table=${encodeURIComponent(code)}`;
       return new Response(qrSvg(target), {
-        headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+        headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'private, max-age=60' },
       });
     }
 
@@ -220,7 +299,7 @@ export class AromaState {
     if (bellMatch && method === 'DELETE') {
       state.bells = state.bells.filter((b) => b.id !== bellMatch[1]);
       await this.save();
-      this.broadcast('bell:cleared', { id: bellMatch[1] });
+      this.broadcastOrganizer('bell:cleared', { id: bellMatch[1] });
       return json({ ok: true });
     }
 
@@ -242,8 +321,8 @@ export class AromaState {
       order.updatedAt = new Date().toISOString();
       order.statusHistory = [...(order.statusHistory || []), { status, at: order.updatedAt }];
       await this.save();
-      this.broadcast('order:updated', { order });
-      if (status === 'called') this.broadcast('announcement', { text: announcementFor(order), order });
+      this.broadcastOrderUpdate(order);
+      if (status === 'called') this.broadcastOrganizer('announcement', { text: announcementFor(order), order });
       return json({ order });
     }
 
@@ -259,7 +338,7 @@ export class AromaState {
       state.bells.push(bell);
       state.bells = state.bells.slice(-50);
       await this.save();
-      this.broadcast('bell:new', { bell });
+      this.broadcastOrganizer('bell:new', { bell });
       return json({ bell }, 201);
     }
 
@@ -268,7 +347,7 @@ export class AromaState {
       if (validated.error) return json({ error: validated.error }, 400);
       const order = this.finalizeOrder(validated, { method: 'counter', status: 'due' });
       await this.save();
-      this.broadcast('order:new', { order });
+      this.broadcastOrganizer('order:new', { order });
       return json({ order }, 201);
     }
 
@@ -323,7 +402,7 @@ export class AromaState {
       });
       state.pendingPayments = state.pendingPayments.filter((p) => p.id !== pending.id);
       await this.save();
-      if (!existing) this.broadcast('order:new', { order });
+      if (!existing) this.broadcastOrganizer('order:new', { order });
       return json({ order }, 201);
     }
 
@@ -346,7 +425,7 @@ export class AromaState {
           });
           state.pendingPayments = state.pendingPayments.filter((p) => p.id !== pending.id);
           await this.save();
-          this.broadcast('order:new', { order });
+          this.broadcastOrganizer('order:new', { order });
         }
       }
       return json({ ok: true });

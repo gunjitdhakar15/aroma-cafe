@@ -35,6 +35,7 @@
     soundOn: true,
     speechOn: false,
     live: false,
+    organizer: false,
   };
 
   // ---------- API ----------
@@ -160,8 +161,12 @@
     const path = location.pathname;
     closeModal();
     closeDrawer();
-    if (path.startsWith('/reception')) return renderReception();
-    if (path.startsWith('/qrcodes')) return renderQrPage();
+    if (path.startsWith('/reception')) {
+      return state.organizer ? renderReception() : renderLoginGate('/reception');
+    }
+    if (path.startsWith('/qrcodes')) {
+      return state.organizer ? renderQrPage() : renderLoginGate('/qrcodes');
+    }
     if (path.startsWith('/track/')) {
       state.activeOrderId = decodeURIComponent(path.slice('/track/'.length));
       localStorage.setItem('aroma_order', state.activeOrderId);
@@ -171,8 +176,9 @@
     if (qTable) {
       state.table = qTable.toUpperCase();
       localStorage.setItem('aroma_table', state.table);
+      return renderMenu();
     }
-    return renderMenu();
+    return renderHome();
   }
 
   function navigate(path, replace = false) {
@@ -180,21 +186,37 @@
     else history.pushState({}, '', path);
     window.scrollTo({ top: 0, behavior: 'instant' });
     route();
+    renderTopbar();
+    const tag = socketTag();
+    if (state.socketTag !== tag) {
+      state.socketTag = tag;
+      connectEvents();
+    }
+  }
+
+  function socketTag() {
+    const path = location.pathname;
+    return state.organizer && (path.startsWith('/reception') || path.startsWith('/qrcodes'))
+      ? 'organizer'
+      : `order:${state.activeOrderId || ''}`;
   }
 
   function renderTopbar() {
     const path = location.pathname;
-    const isMenu = path === '/' || path.startsWith('/track/');
+    const isHome = path === '/' && !location.search.includes('table=');
+    const isMenu = path.startsWith('/track/') || (path === '/' && !isHome);
+    const isOrganizerView = state.organizer && (path.startsWith('/reception') || path.startsWith('/qrcodes'));
     const cfg = state.boot.config;
     $('#topbar').innerHTML = `
       <div class="container topbar-inner">
-        <a class="brand" href="/" data-link>
+        <a class="brand" href="${isHome ? '/' : `/?table=${encodeURIComponent(state.table)}`}" data-link>
           <div class="brand-mark">${icon('brand', 28)}</div>
           <div>
             <div class="brand-name">${esc(cfg.cafeName)}</div>
             <div class="brand-tag">${esc(cfg.tagline)}</div>
           </div>
         </a>
+        ${isHome ? '' : `
         <nav class="nav">
           ${isMenu ? `<label class="table-pill" title="Table number">${icon('pin', 15)} Table
             <select id="table-select" aria-label="Select table">
@@ -203,11 +225,13 @@
               ).join('')}
             </select>
           </label>` : ''}
-          <a class="nav-link ${isMenu ? 'active' : ''}" href="/" data-link>${icon('menu', 16)} <span class="nav-text">Menu</span></a>
-          ${state.activeOrderId ? `<a class="nav-link ${path.startsWith('/track/') ? 'active' : ''}" href="/track/${encodeURIComponent(state.activeOrderId)}" data-link>${icon('token', 16)} <span class="nav-text">My token</span></a>` : ''}
-          <a class="nav-link ${path.startsWith('/reception') ? 'active' : ''}" href="/reception" data-link>${icon('reception', 16)} <span class="nav-text">Reception</span></a>
-          <a class="nav-link ${path.startsWith('/qrcodes') ? 'active' : ''}" href="/qrcodes" data-link>${icon('qr', 16)} <span class="nav-text">Table QR</span></a>
-        </nav>
+          <a class="nav-link ${isMenu ? 'active' : ''}" href="/?table=${encodeURIComponent(state.table)}" data-link>${icon('menu', 16)} <span class="nav-text">Menu</span></a>
+          ${state.activeOrderId && !state.organizer ? `<a class="nav-link ${path.startsWith('/track/') ? 'active' : ''}" href="/track/${encodeURIComponent(state.activeOrderId)}" data-link>${icon('token', 16)} <span class="nav-text">My token</span></a>` : ''}
+          ${state.organizer ? `
+            <a class="nav-link ${path.startsWith('/reception') ? 'active' : ''}" href="/reception" data-link>${icon('reception', 16)} <span class="nav-text">Reception</span></a>
+            <a class="nav-link ${path.startsWith('/qrcodes') ? 'active' : ''}" href="/qrcodes" data-link>${icon('qr', 16)} <span class="nav-text">Table QR</span></a>
+            <button class="nav-link" id="signout-btn" type="button" title="Sign out">${icon('close', 16)}</button>` : ''}
+        </nav>`}
       </div>`;
 
     const sel = $('#table-select');
@@ -216,6 +240,94 @@
       localStorage.setItem('aroma_table', state.table);
       navigate(`/?table=${encodeURIComponent(state.table)}`);
     });
+    const out = $('#signout-btn');
+    if (out) out.addEventListener('click', async () => {
+      await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+      state.organizer = false;
+      navigate('/');
+      toast('Signed out');
+    });
+  }
+
+  // ---------- Home & organizer login ----------
+  function loginFormHtml(redirectTo, showBack = false) {
+    return `
+      <form class="login-form" id="login-form" data-redirect="${esc(redirectTo)}">
+        <label class="field-label" for="login-email">Email</label>
+        <input class="text-input" id="login-email" type="email" autocomplete="username" required placeholder="organizer@aroma.cafe" />
+        <label class="field-label" for="login-pass" style="margin-top:12px">Password</label>
+        <input class="text-input" id="login-pass" type="password" autocomplete="current-password" required placeholder="••••••••" />
+        <p class="login-error" id="login-error"></p>
+        <button class="btn btn-dark btn-lg btn-block" type="submit" style="margin-top:12px">${icon('arrow', 16)} Sign in</button>
+        ${showBack ? '<button class="btn btn-ghost btn-block" id="login-back" type="button" style="margin-top:8px">Back</button>' : ''}
+      </form>`;
+  }
+
+  function bindLoginForm(redirectTo, onBack) {
+    const form = $('#login-form');
+    if (!form) return;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('#login-error');
+      err.textContent = '';
+      const btn = form.querySelector('[type="submit"]');
+      btn.disabled = true;
+      try {
+        await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: $('#login-email').value, password: $('#login-pass').value }),
+        });
+        state.organizer = true;
+        navigate(redirectTo);
+        toast('Signed in', 'success');
+      } catch (ex) {
+        err.textContent = ex.message;
+        btn.disabled = false;
+      }
+    });
+    const back = $('#login-back');
+    if (back && onBack) back.addEventListener('click', onBack);
+  }
+
+  function renderHome() {
+    $('#cart-bar').innerHTML = '';
+    $('#view').innerHTML = `
+      <div class="home-wrap">
+        <div class="home-card" id="home-card">
+          <div class="home-mark">${icon('brand', 52)}</div>
+          <span class="eyebrow" style="margin-top:14px">${icon('sparkle', 14)} ${esc(state.boot.config.greeting)}</span>
+          <h1 class="home-title">${esc(state.boot.config.cafeName)}</h1>
+          <p class="home-tag">${esc(state.boot.config.tagline)}</p>
+          <div class="home-actions">
+            <button class="btn btn-primary btn-lg btn-block" id="home-customer" type="button">${icon('menu', 18)} Continue as customer</button>
+            <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Organizer login</button>
+            ${state.organizer ? '<a class="btn btn-dark btn-block" href="/reception" data-link>Open reception</a>' : ''}
+          </div>
+        </div>
+      </div>`;
+    $('#home-customer').addEventListener('click', () => navigate(`/?table=${encodeURIComponent(state.table)}`));
+    $('#home-organizer').addEventListener('click', () => {
+      $('#home-card').innerHTML = `
+        <div class="home-mark">${icon('brand', 52)}</div>
+        <h1 class="home-title" style="font-size:32px">${esc(state.boot.config.cafeName)}</h1>
+        <p class="home-tag">Organizer sign in</p>
+        ${loginFormHtml('/reception', true)}`;
+      bindLoginForm('/reception', renderHome);
+    });
+  }
+
+  function renderLoginGate(redirectTo) {
+    $('#cart-bar').innerHTML = '';
+    $('#view').innerHTML = `
+      <div class="home-wrap">
+        <div class="home-card">
+          <div class="home-mark">${icon('brand', 52)}</div>
+          <h1 class="home-title" style="font-size:32px">${esc(state.boot.config.cafeName)}</h1>
+          <p class="home-tag">Organizer sign in</p>
+          ${loginFormHtml(redirectTo)}
+        </div>
+      </div>`;
+    bindLoginForm(redirectTo);
   }
 
   // ---------- Menu view ----------
@@ -1083,13 +1195,22 @@
     }
   }
 
+  let eventSocket = null;
   function connectEvents() {
+    if (eventSocket) {
+      const old = eventSocket;
+      eventSocket = null;
+      try { old.close(); } catch (_) {}
+    }
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${proto}//${location.host}/api/events`);
+    const isOrg = socketTag() === 'organizer';
+    const qs = isOrg ? 'organizer=1' : `order=${encodeURIComponent(state.activeOrderId || '')}`;
+    const ws = new WebSocket(`${proto}//${location.host}/api/events?${qs}`);
+    eventSocket = ws;
     ws.addEventListener('open', () => { state.live = true; });
     ws.addEventListener('close', () => {
       state.live = false;
-      setTimeout(connectEvents, 2500);
+      if (eventSocket === ws) setTimeout(connectEvents, 2500);
     });
     ws.addEventListener('message', (e) => {
       try {
@@ -1137,11 +1258,13 @@
   async function init() {
     try {
       state.boot = await api('/api/bootstrap');
+      try { state.organizer = (await api('/api/auth/session')).authenticated; } catch (_) {}
       if (!new URLSearchParams(location.search).get('table')) {
         if (!state.boot.tables.includes(state.table) && state.boot.tables.length) {
           state.table = 'T01';
         }
       }
+      state.socketTag = socketTag();
       route();
       renderTopbar();
       connectEvents();

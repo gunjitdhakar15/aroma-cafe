@@ -600,6 +600,35 @@ p { margin: 0; }
 .toast.error { background: var(--red); }
 .toast.success { background: var(--green); }
 
+/* ---------- Home & organizer login ---------- */
+.home-wrap {
+  min-height: calc(100vh - 74px);
+  display: grid; place-items: center;
+  padding: 32px 18px;
+}
+.home-card {
+  width: min(440px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: 36px 32px;
+  text-align: center;
+  display: flex; flex-direction: column; align-items: center;
+}
+.home-mark {
+  width: 88px; height: 88px; border-radius: 26px;
+  background: linear-gradient(145deg, var(--accent), #8E3F1E);
+  color: #fff; display: grid; place-items: center;
+  box-shadow: 0 14px 30px rgba(194, 98, 53, .3);
+}
+.home-mark .ico { stroke-width: 1.9; }
+.home-title { font-size: 44px; font-weight: 800; letter-spacing: -.045em; margin-top: 10px; }
+.home-tag { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.home-actions { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+.login-form { width: 100%; text-align: left; margin-top: 22px; }
+.login-error { color: var(--red); font-size: 12px; font-weight: 600; margin-top: 8px; min-height: 18px; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 980px) {
   .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -22,6 +22,10 @@
   "env": {
     "test": {
       "name": "aroma-cafe-test",
+      "vars": {
+        "ORGANIZER_EMAIL": "organizer@aroma.cafe",
+        "ORGANIZER_PASSWORD": "aroma123"
+      },
       "assets": {
         "directory": "./public",
         "not_found_handling": "single-page-application",

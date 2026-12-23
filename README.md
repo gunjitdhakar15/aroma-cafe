@@ -45,7 +45,8 @@ Test orders, token counters and QR codes never mix with production. Flow: deploy
 
 ## Flow
 
-1. **Print table QR codes** from `/qrcodes` and place one on each table. Each code opens `/?table=T04`.
+0. **Aroma Home** (`/`) — first landing page with **Continue as customer** (no sign-in) and **Organizer login** (email + password). QR scans (`/?table=T04`) skip Home and open the customer menu directly.
+1. **Print table QR codes** from `/qrcodes` (organizer only) and place one on each table. Each code opens `/?table=T04`.
 2. **Guest scans** → table pre-selected; browses 24 items, filters, chooses size/milk/extras and notes.
 3. **Cart** → picks **Table service** or **Counter pickup**, **Pay at counter** or **Pay online** (Razorpay), optional name.
 4. **Token generated** → daily sequential `#001`, `#002`, … and live ticket: *Placed → Preparing → Ready → Called → Served*.
@@ -93,4 +94,15 @@ RAZORPAY_WEBHOOK_SECRET=...   # optional
 ```
 For the Worker, set these with `npx wrangler secret put <NAME>` (or as GitHub Action secrets for auto-deploy). Flow: `POST /api/payments/create` → Razorpay Checkout → `POST /api/payments/verify` (HMAC-SHA256) → token issued. Failed/cancelled payments never create an order or consume a token. Live keys require domain allowlisting in Razorpay.
 
-> Add authentication to `/reception`, `/api/orders` and `/api/tables` before running a real cafe publicly.
+## Organizer login
+
+`/reception`, `/qrcodes`, order management APIs, table QR images and organizer WebSocket events are protected by a signed HttpOnly session cookie. Customers need no login.
+
+- **Test environment** (`aroma-cafe-test`): `organizer@aroma.cafe` / `aroma123` (set in `wrangler.jsonc` under `env.test.vars`).
+- **Production** (`aroma-cafe`): no defaults in code — set secrets with:
+  ```bash
+  npx wrangler secret put ORGANIZER_EMAIL --env production
+  npx wrangler secret put ORGANIZER_PASSWORD --env production
+  npx wrangler secret put SESSION_SECRET --env production   # recommended
+  ```
+  For GitHub Actions deploys, also add these as repository secrets if you want the deployed Worker to inherit them (secrets configured via `wrangler secret put` persist on the Worker across deploys).
