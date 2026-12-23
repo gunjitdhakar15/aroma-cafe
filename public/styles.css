@@ -626,6 +626,14 @@ p { margin: 0; }
 .home-title { font-size: 44px; font-weight: 800; letter-spacing: -.045em; margin-top: 10px; }
 .home-tag { color: var(--muted); font-size: 14px; margin-top: 4px; }
 .home-actions { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+.table-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; margin-top: 22px; }
+.table-choice {
+  padding: 11px 4px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); font-size: 13px; font-weight: 700; color: var(--ink-2);
+  transition: all .15s;
+}
+.table-choice:hover { border-color: var(--accent); }
+.table-choice.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
 .login-form { width: 100%; text-align: left; margin-top: 22px; }
 .login-error { color: var(--red); font-size: 12px; font-weight: 600; margin-top: 8px; min-height: 18px; }
 

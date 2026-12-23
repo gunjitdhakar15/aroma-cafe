@@ -36,6 +36,7 @@
     speechOn: false,
     live: false,
     organizer: false,
+    tableLocked: false,
   };
 
   // ---------- API ----------
@@ -175,9 +176,11 @@
     const qTable = new URLSearchParams(location.search).get('table');
     if (qTable) {
       state.table = qTable.toUpperCase();
+      state.tableLocked = true;
       localStorage.setItem('aroma_table', state.table);
       return renderMenu();
     }
+    state.tableLocked = false;
     return renderHome();
   }
 
@@ -218,13 +221,15 @@
         </a>
         ${isHome ? '' : `
         <nav class="nav">
-          ${isMenu ? `<label class="table-pill" title="Table number">${icon('pin', 15)} Table
-            <select id="table-select" aria-label="Select table">
-              ${[...new Set([state.table, ...state.boot.tables])].map((t) =>
-                `<option value="${esc(t)}" ${t === state.table ? 'selected' : ''}>${esc(t)}</option>`
-              ).join('')}
-            </select>
-          </label>` : ''}
+          ${isMenu ? (state.tableLocked
+            ? `<span class="table-pill" title="Table locked from your QR">${icon('pin', 15)} Table <b>${esc(state.table)}</b></span>`
+            : `<label class="table-pill" title="Table number">${icon('pin', 15)} Table
+                <select id="table-select" aria-label="Select table">
+                  ${[...new Set([state.table, ...state.boot.tables])].map((t) =>
+                    `<option value="${esc(t)}" ${t === state.table ? 'selected' : ''}>${esc(t)}</option>`
+                  ).join('')}
+                </select>
+              </label>`) : ''}
           <a class="nav-link ${isMenu ? 'active' : ''}" href="/?table=${encodeURIComponent(state.table)}" data-link>${icon('menu', 16)} <span class="nav-text">Menu</span></a>
           ${state.activeOrderId && !state.organizer ? `<a class="nav-link ${path.startsWith('/track/') ? 'active' : ''}" href="/track/${encodeURIComponent(state.activeOrderId)}" data-link>${icon('token', 16)} <span class="nav-text">My token</span></a>` : ''}
           ${state.organizer ? `
@@ -305,7 +310,20 @@
           </div>
         </div>
       </div>`;
-    $('#home-customer').addEventListener('click', () => navigate(`/?table=${encodeURIComponent(state.table)}`));
+    $('#home-customer').addEventListener('click', () => {
+      $('#home-card').innerHTML = `
+        <div class="home-mark">${icon('brand', 52)}</div>
+        <h1 class="home-title" style="font-size:32px">Your table</h1>
+        <p class="home-tag">Choose where you're seated</p>
+        <div class="table-picker" id="table-picker">
+          ${state.boot.tables.map((t) => `<button class="table-choice ${t === state.table ? 'selected' : ''}" data-table="${esc(t)}" type="button">${esc(t)}</button>`).join('')}
+        </div>
+        <button class="btn btn-ghost btn-block" id="home-back" type="button" style="margin-top:16px">Back</button>`;
+      $('#table-picker').querySelectorAll('[data-table]').forEach((b) => b.addEventListener('click', () => {
+        navigate(`/?table=${encodeURIComponent(b.dataset.table)}`);
+      }));
+      $('#home-back').addEventListener('click', renderHome);
+    });
     $('#home-organizer').addEventListener('click', () => {
       $('#home-card').innerHTML = `
         <div class="home-mark">${icon('brand', 52)}</div>
