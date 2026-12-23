@@ -21,7 +21,18 @@ That gives a permanent `https://aroma-cafe.<your-subdomain>.workers.dev` URL. Fo
 
 Generate/print table QR codes from `https://<your-url>/qrcodes` so they encode the live HTTPS URL.
 
-Local Cloudflare dev (miniflare): `npm run cf:dev` → `http://127.0.0.1:8787`.
+Local Cloudflare dev (miniflare): `npm run cf:dev` → `http://127.0.0.1:8787` (uses the `test` environment).
+
+## Test vs Production
+
+Two isolated Cloudflare Workers from the same codebase, each with its own Durable Object storage and secrets:
+
+| Environment | Worker | Deploy command | Secrets command |
+| --- | --- | --- | --- |
+| `test` | `aroma-cafe-test` | `npm run deploy:test` | `npx wrangler secret put RAZORPAY_KEY_ID --env test` |
+| `production` | `aroma-cafe` | `npm run deploy` | `npx wrangler secret put RAZORPAY_KEY_ID --env production` |
+
+Test orders, token counters and QR codes never mix with production. Flow: deploy & verify on `test` first, then `npm run deploy` to promote to production. For auto-deploy, connect the repo in Cloudflare Dashboard twice — the `test` branch with deploy command `npm run deploy:test`, and `main` with `npm run deploy`.
 
 ## Pages
 

@@ -6,8 +6,10 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "cf:dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "cf:dev": "wrangler dev --env test",
+    "cf:dev:prod": "wrangler dev --env production",
+    "deploy": "wrangler deploy --env production",
+    "deploy:test": "wrangler deploy --env test"
   },
   "dependencies": {
     "express": "^4.21.2",
