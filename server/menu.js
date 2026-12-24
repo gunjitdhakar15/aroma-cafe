@@ -51,17 +51,17 @@ const optionGroups = {
 
 const items = [
   // Hot Beverages
-  { id: 'espresso', name: 'Espresso', category: 'hot-beverages', price: 69, icon: 'coffee', tint: 'espresso', tags: ['Hot'], description: 'Rich single shot espresso.', options: [] },
-  { id: 'americano', name: 'Americano', category: 'hot-beverages', price: 79, icon: 'coffee', tint: 'espresso', tags: ['Hot'], description: 'Espresso lengthened with hot water.', options: [] },
+  { id: 'espresso', name: 'Espresso', category: 'hot-beverages', price: 69, icon: 'coffee', tint: 'espresso', tags: ['Hot'], image: '/dishes/espresso.jpg', description: 'Rich single shot espresso.', options: [] },
+  { id: 'americano', name: 'Americano', category: 'hot-beverages', price: 79, icon: 'coffee', tint: 'espresso', tags: ['Hot'], image: '/dishes/americano.jpg', description: 'Espresso lengthened with hot water.', options: [] },
   { id: 'cafe-latte', name: 'Cafe Latte', category: 'hot-beverages', price: 89, icon: 'coffee', tint: 'latte', tags: ['Hot'], description: 'Smooth espresso with steamed milk.', options: [] },
-  { id: 'cappuccino', name: 'Cappuccino', category: 'hot-beverages', price: 99, icon: 'coffee', tint: 'latte', tags: ['Hot'], description: 'Classic espresso with velvety foam.', options: [] },
+  { id: 'cappuccino', name: 'Cappuccino', category: 'hot-beverages', price: 99, icon: 'coffee', tint: 'latte', tags: ['Hot'], image: '/dishes/cappuccino.jpg', description: 'Classic espresso with velvety foam.', options: [] },
 
   // Cold Beverages
   { id: 'iced-americano', name: 'Iced Americano', category: 'cold-beverages', price: 89, icon: 'cold', tint: 'cold', tags: ['Cold'], description: 'Chilled espresso over ice.', options: [] },
-  { id: 'iced-latte', name: 'Iced Latte', category: 'cold-beverages', price: 99, icon: 'cold', tint: 'latte', tags: ['Cold'], description: 'Espresso poured over cold milk & ice.', options: [] },
-  { id: 'iced-cappuccino', name: 'Iced Cappuccino', category: 'cold-beverages', price: 119, icon: 'cold', tint: 'latte', tags: ['Cold'], description: 'Chilled espresso topped with cold foam.', options: [] },
+  { id: 'iced-latte', name: 'Iced Latte', category: 'cold-beverages', price: 99, icon: 'cold', tint: 'latte', tags: ['Cold'], image: '/dishes/iced-latte.jpg', description: 'Espresso poured over cold milk & ice.', options: [] },
+  { id: 'iced-cappuccino', name: 'Iced Cappuccino', category: 'cold-beverages', price: 119, icon: 'cold', tint: 'latte', tags: ['Cold'], image: '/dishes/iced-cappuccino.jpg', description: 'Chilled espresso topped with cold foam.', options: [] },
   { id: 'iced-mocha', name: 'Iced Mocha', category: 'cold-beverages', price: 139, icon: 'mocha', tint: 'cocoa', tags: ['Cold'], description: 'Espresso, cocoa & chilled milk.', options: [] },
-  { id: 'irish-cream-iced-coffee', name: 'Irish Cream Iced Coffee', category: 'cold-beverages', price: 159, icon: 'cold', tint: 'bamboo', tags: ['Cold'], description: 'Iced coffee with smooth Irish cream notes.', options: [] },
+  { id: 'irish-cream-iced-coffee', name: 'Irish Cream Iced Coffee', category: 'cold-beverages', price: 159, icon: 'cold', tint: 'bamboo', tags: ['Cold'], image: '/dishes/irish-cream-iced-coffee.jpg', description: 'Iced coffee with smooth Irish cream notes.', options: [] },
   { id: 'cosmic-berry-latte', name: 'Cosmic Berry Latte', category: 'cold-beverages', price: 179, icon: 'shake', tint: 'berry', tags: ['Cold', 'Special'], image: '/dishes/cosmic-berry-latte.jpg', featured: true, description: 'Signature berry-infused iced latte.', options: [] },
   { id: 'cold-coffee', name: 'Cold Coffee', category: 'cold-beverages', price: 89, icon: 'shake', tint: 'cocoa', tags: ['Cold'], image: '/dishes/cold-coffee.jpg', featured: true, description: 'Thick, frothy house cold coffee.', options: [optionGroups.coldCoffeeSize, optionGroups.chocoChips] },
 
@@ -91,7 +91,7 @@ const items = [
   { id: 'saffron-almond-shake', name: 'Saffron Almond Shake', category: 'shakes', price: 149, icon: 'shake', tint: 'honey', tags: ['Cold', 'Special'], description: 'Rich kesar badam shake.', options: [] },
 
   // Tea
-  { id: 'adrak-masala-chai', name: 'Adrak Masala Chai', category: 'tea', price: 30, icon: 'tea', tint: 'chai', tags: ['Hot'], description: 'Spiced ginger house chai.', options: [] },
+  { id: 'adrak-masala-chai', name: 'Adrak Masala Chai', category: 'tea', price: 30, icon: 'tea', tint: 'chai', tags: ['Hot'], image: '/dishes/adrak-masala-chai.jpg', description: 'Spiced ginger house chai.', options: [] },
   { id: 'tandoori-kuhllad-chai', name: 'Tandoori Kuhllad Chai', category: 'tea', price: 40, icon: 'tea', tint: 'bamboo', tags: ['Hot'], description: 'Smoky earthen kulhad chai.', options: [] },
   { id: 'special-tandoori-chai', name: 'Special Cup Of Tandoori Chai', category: 'tea', price: 50, icon: 'tea', tint: 'chai', tags: ['Hot', 'Special'], description: 'House special smoky tandoori chai.', options: [] },
   { id: 'special-kesar-chai', name: 'Special Cup Of Kesar Chai', category: 'tea', price: 60, icon: 'tea', tint: 'honey', tags: ['Hot', 'Special'], image: '/dishes/kesar-chai.jpg', featured: true, description: 'Aromatic saffron-infused chai.', options: [] },

@@ -419,8 +419,37 @@
       ${cat ? `<span class="sp-tag">${esc(cat)}</span>` : ''}`;
   }
 
+  function spotlightSideMediaHtml(item) {
+    return item.image
+      ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" />`
+      : `<div class="sp-icon-ring tint-${esc(item.tint || 'bamboo')}">${icon(item.icon, 42)}</div>`;
+  }
+
   function applySpotlightContent(item, list) {
     const hasOpts = !item._ask && (item.options || []).length > 0;
+    const prevItem = list[(state.spotlightIndex - 1 + list.length) % list.length];
+    const nextItem = list[(state.spotlightIndex + 1) % list.length];
+    const hasMultiple = list.length > 1;
+
+    const prevSide = $('#sp-side-prev');
+    const nextSide = $('#sp-side-next');
+    const prevArrow = $('#sp-prev');
+    const nextArrow = $('#sp-next');
+    if (prevSide) {
+      prevSide.classList.toggle('hidden', !hasMultiple);
+      prevSide.setAttribute('aria-label', `Previous: ${prevItem.name}`);
+      const pm = prevSide.querySelector('.sp-side-media');
+      if (pm) pm.innerHTML = spotlightSideMediaHtml(prevItem);
+    }
+    if (nextSide) {
+      nextSide.classList.toggle('hidden', !hasMultiple);
+      nextSide.setAttribute('aria-label', `Next: ${nextItem.name}`);
+      const nm = nextSide.querySelector('.sp-side-media');
+      if (nm) nm.innerHTML = spotlightSideMediaHtml(nextItem);
+    }
+    if (prevArrow) prevArrow.classList.toggle('hidden', !hasMultiple);
+    if (nextArrow) nextArrow.classList.toggle('hidden', !hasMultiple);
+
     const dot = $('#sp-arc-dot');
     if (dot) {
       const dx = spotlightArcDotX(state.spotlightIndex, list.length);
@@ -473,6 +502,9 @@
     if (!list.length) return '';
     if (state.spotlightIndex >= list.length) state.spotlightIndex = 0;
     const item = list[state.spotlightIndex];
+    const prevItem = list[(state.spotlightIndex - 1 + list.length) % list.length];
+    const nextItem = list[(state.spotlightIndex + 1) % list.length];
+    const hasMultiple = list.length > 1;
     const dotX = spotlightArcDotX(state.spotlightIndex, list.length);
     const dotY = spotlightArcDotY(state.spotlightIndex, list.length);
     const hasOpts = !item._ask && (item.options || []).length > 0;
@@ -489,8 +521,6 @@
             <span class="sp-kicker">${icon('sparkle', 13)} <span id="sp-kicker-text">${esc(spotlightKickerText())}</span></span>
             <div class="sp-controls">
               <span class="sp-counter" id="sp-counter">${state.spotlightIndex + 1} / ${list.length}</span>
-              <button class="sp-nav-btn prev" id="sp-prev" type="button" aria-label="Previous dish">${icon('arrow', 14)}</button>
-              <button class="sp-nav-btn next" id="sp-next" type="button" aria-label="Next dish">${icon('arrow', 14)}</button>
             </div>
           </div>
           <div class="sp-body">
@@ -508,8 +538,18 @@
               </div>
             </div>
             <div class="sp-visual">
-              <div class="sp-plate" id="sp-plate">
-                <div class="sp-media-slot" id="sp-media-slot">${spotlightMediaHtml(item)}</div>
+              <div class="sp-stage">
+                <button class="sp-side prev ${hasMultiple ? '' : 'hidden'}" id="sp-side-prev" type="button" aria-label="Previous: ${esc(prevItem.name)}">
+                  <span class="sp-side-media">${spotlightSideMediaHtml(prevItem)}</span>
+                </button>
+                <button class="sp-stage-arrow prev ${hasMultiple ? '' : 'hidden'}" id="sp-prev" type="button" aria-label="Previous dish">${icon('arrow', 18)}</button>
+                <div class="sp-plate" id="sp-plate">
+                  <div class="sp-media-slot" id="sp-media-slot">${spotlightMediaHtml(item)}</div>
+                </div>
+                <button class="sp-stage-arrow next ${hasMultiple ? '' : 'hidden'}" id="sp-next" type="button" aria-label="Next dish">${icon('arrow', 18)}</button>
+                <button class="sp-side next ${hasMultiple ? '' : 'hidden'}" id="sp-side-next" type="button" aria-label="Next: ${esc(nextItem.name)}">
+                  <span class="sp-side-media">${spotlightSideMediaHtml(nextItem)}</span>
+                </button>
               </div>
             </div>
           </div>
@@ -574,6 +614,8 @@
     if (!card) return;
     $('#sp-prev').addEventListener('click', () => updateSpotlight(state.spotlightIndex - 1, -1));
     $('#sp-next').addEventListener('click', () => updateSpotlight(state.spotlightIndex + 1, 1));
+    $('#sp-side-prev').addEventListener('click', () => updateSpotlight(state.spotlightIndex - 1, -1));
+    $('#sp-side-next').addEventListener('click', () => updateSpotlight(state.spotlightIndex + 1, 1));
     $('#sp-add').addEventListener('click', (e) => {
       const askName = e.currentTarget.dataset.spAsk;
       if (askName) return toast(`Ask our staff for ${askName} price`);
