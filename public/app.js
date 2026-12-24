@@ -25,6 +25,8 @@
     filter: 'all',
     maxPrice: null,
     search: '',
+    spotlightIndex: 0,
+    modalTab: 'details',
     openGroups: new Set(['hot-beverages-group']),
     closedSubs: new Set(),
     boardTab: 'active',
@@ -193,6 +195,7 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
     route();
     renderTopbar();
+    renderBottomNav();
     const tag = socketTag();
     if (state.socketTag !== tag) {
       state.socketTag = tag;
@@ -341,6 +344,168 @@
     bindLoginForm(redirectTo);
   }
 
+  // ---------- Featured Spotlight helpers ----------
+  function featuredItems() {
+    return (state.boot && state.boot.items || []).filter((i) => i.featured && i.image);
+  }
+
+  function shortSpotlightName(item) {
+    if (item.id === 'eraya-special-garden-harvest') return 'Garden Harvest';
+    if (item.id === 'special-kesar-chai') return 'Kesar Chai';
+    return item.name;
+  }
+
+  function spotlightArcDotX(idx, total) {
+    if (total <= 1) return 300;
+    return 80 + (idx / (total - 1)) * 440;
+  }
+
+  function spotlightArcDotY(idx, total) {
+    if (total <= 1) return 10;
+    const t = idx / (total - 1);
+    return (1 - t) * (1 - t) * 40 + 2 * (1 - t) * t * -4 + t * t * 40;
+  }
+
+  function categoryNameFor(id) {
+    const c = (state.boot && state.boot.categories || []).find((x) => x.id === id);
+    return c ? c.name : '';
+  }
+
+  function spotlightTagsHtml(item) {
+    const cat = categoryNameFor(item.category);
+    const hotCold = item.tags.find((t) => /hot|cold/i.test(t));
+    return `
+      <span class="sp-tag accent">${icon('star', 12)} Signature</span>
+      ${hotCold ? `<span class="sp-tag">${icon(/cold/i.test(hotCold) ? 'snow' : 'flame', 12)} ${esc(hotCold)}</span>` : ''}
+      ${cat ? `<span class="sp-tag">${esc(cat)}</span>` : ''}`;
+  }
+
+  function renderSpotlightSection() {
+    const list = featuredItems();
+    if (!list.length) return '';
+    if (state.spotlightIndex >= list.length) state.spotlightIndex = 0;
+    const item = list[state.spotlightIndex];
+    const dotX = spotlightArcDotX(state.spotlightIndex, list.length);
+    const dotY = spotlightArcDotY(state.spotlightIndex, list.length);
+    const hasOpts = (item.options || []).length > 0;
+    return `
+      <section class="container spotlight-wrap">
+        <div class="spotlight-card" id="spotlight-card">
+          <svg class="sp-arc" viewBox="0 0 600 48" fill="none" aria-hidden="true">
+            <path d="M 80 40 Q 300 -4 520 40" stroke="rgba(231,195,141,0.34)" stroke-width="1.5" stroke-dasharray="4 5"/>
+            <circle id="sp-arc-dot" cx="${dotX.toFixed(1)}" cy="${dotY.toFixed(1)}" r="5" fill="#F2CC92"/>
+          </svg>
+          <div class="sp-top">
+            <span class="sp-kicker">${icon('sparkle', 13)} Chef's Spotlight</span>
+            <div class="sp-controls">
+              <span class="sp-counter" id="sp-counter">${state.spotlightIndex + 1} / ${list.length}</span>
+              <button class="sp-nav-btn prev" id="sp-prev" type="button" aria-label="Previous dish">${icon('arrow', 14)}</button>
+              <button class="sp-nav-btn next" id="sp-next" type="button" aria-label="Next dish">${icon('arrow', 14)}</button>
+            </div>
+          </div>
+          <div class="sp-body">
+            <div class="sp-info">
+              <div class="sp-tags" id="sp-tags">${spotlightTagsHtml(item)}</div>
+              <h2 class="sp-title" id="sp-title">${esc(item.name)}</h2>
+              <p class="sp-desc" id="sp-desc">${esc(item.description)}</p>
+              <div class="sp-price-row">
+                <span class="sp-price" id="sp-price">${money(item.price)}</span>
+                <span class="sp-price-hint" id="sp-price-hint">${hasOpts ? 'Customizable sizes & add-ons' : 'Ready to order'}</span>
+              </div>
+              <div class="sp-actions">
+                <button class="btn btn-primary" id="sp-add" type="button" data-sp-add="${esc(item.id)}">${icon('plus', 16)} ${hasOpts ? 'Choose & Add' : 'Add to order'}</button>
+                <button class="btn sp-ghost-btn" id="sp-open" type="button" data-sp-open="${esc(item.id)}">${hasOpts ? 'Customize' : 'View details'}</button>
+              </div>
+            </div>
+            <div class="sp-visual">
+              <div class="sp-plate">
+                <img class="sp-photo" id="sp-photo" src="${esc(item.image)}" alt="${esc(item.name)}" />
+              </div>
+            </div>
+          </div>
+          <div class="sp-pills" id="sp-pills">
+            ${list.map((it, idx) => `<button class="sp-pill ${idx === state.spotlightIndex ? 'active' : ''}" type="button" data-sp-idx="${idx}">${esc(shortSpotlightName(it))}</button>`).join('')}
+          </div>
+        </div>
+      </section>`;
+  }
+
+  function updateSpotlight(nextIdx) {
+    const list = featuredItems();
+    const card = $('#spotlight-card');
+    if (!list.length || !card) return;
+    state.spotlightIndex = (nextIdx + list.length) % list.length;
+    const item = list[state.spotlightIndex];
+    const hasOpts = (item.options || []).length > 0;
+
+    const photo = $('#sp-photo');
+    if (photo) {
+      photo.classList.add('swapping');
+      setTimeout(() => {
+        photo.src = item.image;
+        photo.alt = item.name;
+        photo.classList.remove('swapping');
+      }, 110);
+    }
+
+    const dot = $('#sp-arc-dot');
+    if (dot) {
+      dot.setAttribute('cx', spotlightArcDotX(state.spotlightIndex, list.length).toFixed(1));
+      dot.setAttribute('cy', spotlightArcDotY(state.spotlightIndex, list.length).toFixed(1));
+    }
+    const counter = $('#sp-counter');
+    if (counter) counter.textContent = `${state.spotlightIndex + 1} / ${list.length}`;
+    const tags = $('#sp-tags');
+    if (tags) tags.innerHTML = spotlightTagsHtml(item);
+    const title = $('#sp-title');
+    if (title) title.textContent = item.name;
+    const desc = $('#sp-desc');
+    if (desc) desc.textContent = item.description;
+    const price = $('#sp-price');
+    if (price) price.textContent = money(item.price);
+    const hint = $('#sp-price-hint');
+    if (hint) hint.textContent = hasOpts ? 'Customizable sizes & add-ons' : 'Ready to order';
+
+    const addBtn = $('#sp-add');
+    if (addBtn) {
+      addBtn.dataset.spAdd = item.id;
+      addBtn.innerHTML = `${icon('plus', 16)} ${hasOpts ? 'Choose & Add' : 'Add to order'}`;
+    }
+    const openBtn = $('#sp-open');
+    if (openBtn) {
+      openBtn.dataset.spOpen = item.id;
+      openBtn.textContent = hasOpts ? 'Customize' : 'View details';
+    }
+    card.querySelectorAll('[data-sp-idx]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.spIdx) === state.spotlightIndex);
+    });
+  }
+
+  function bindSpotlight() {
+    const card = $('#spotlight-card');
+    if (!card) return;
+    $('#sp-prev').addEventListener('click', () => updateSpotlight(state.spotlightIndex - 1));
+    $('#sp-next').addEventListener('click', () => updateSpotlight(state.spotlightIndex + 1));
+    $('#sp-add').addEventListener('click', (e) => quickChange(e.currentTarget.dataset.spAdd, 1));
+    $('#sp-open').addEventListener('click', (e) => openItemModal(e.currentTarget.dataset.spOpen));
+    $('#sp-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sp-idx]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.spIdx);
+      if (idx !== state.spotlightIndex) updateSpotlight(idx);
+    });
+    let touchStartX = null;
+    card.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    card.addEventListener('touchend', (e) => {
+      if (touchStartX === null || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 48) updateSpotlight(state.spotlightIndex + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+  }
+
   // ---------- Menu view ----------
   function renderMenu() {
     const cfg = state.boot.config;
@@ -367,6 +532,8 @@
           </div>
         </section>
       </div>
+
+      ${renderSpotlightSection()}
 
       <section class="container">
         <div class="menu-controls">
@@ -507,9 +674,11 @@
       renderMenuCards();
     });
     syncFilterUI();
+    bindSpotlight();
     $('#open-cart-btn').addEventListener('click', openCartDrawer);
     renderMenuCards();
     renderCartBar();
+    renderBottomNav();
   }
 
   function closeFilterPopover() {
@@ -617,11 +786,14 @@
   function dishCardHtml(item) {
     const inCart = itemCartQty(item.id);
     const special = item.tags.some((t) => /special|bestseller/i.test(t));
+    const visualInner = item.image
+      ? `<img class="dish-photo" src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" />`
+      : icon(item.icon, 68);
     return `
       <article class="dish-card" data-item="${esc(item.id)}">
-        <div class="dish-visual tint-${esc(item.tint)}">
+        <div class="dish-visual ${item.image ? 'has-photo' : `tint-${esc(item.tint)}`}">
           ${special ? `<span class="badge">${icon('star', 12)} Special</span>` : ''}
-          ${icon(item.icon, 68)}
+          ${visualInner}
         </div>
         <div class="dish-body">
           <div class="dish-title-row">
@@ -775,7 +947,7 @@
     }
   }
 
-  // ---------- Item detail modal ----------
+  // ---------- Item detail modal (Spotlight & Customization) ----------
   function openItemModal(itemId) {
     const item = findItem(itemId);
     if (!item) return;
@@ -783,7 +955,15 @@
     state.modalSelections = defaultSelections(item);
     state.modalQty = 1;
     state.modalNotes = '';
+    state.modalTab = 'details';
     renderItemModal();
+  }
+
+  function modalTagIcon(t) {
+    if (/special|bestseller/i.test(t)) return 'star';
+    if (/cold|iced/i.test(t)) return 'snow';
+    if (/hot/i.test(t)) return 'flame';
+    return 'leaf';
   }
 
   function updateItemModal() {
@@ -792,12 +972,27 @@
     const modal = $('#modal-root').querySelector('.modal');
     if (!modal) return renderItemModal();
     const unit = computeUnitPrice(item, state.modalSelections);
-    modal.querySelectorAll('.option-pill').forEach((pill) => {
+    modal.querySelectorAll('.opt-badge-card').forEach((pill) => {
       const cur = state.modalSelections[pill.dataset.group];
       const selected = Array.isArray(cur) ? cur.includes(pill.dataset.opt) : cur === pill.dataset.opt;
       pill.classList.toggle('selected', selected);
       pill.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      const ind = pill.querySelector('.opt-badge-ind');
+      if (ind) ind.innerHTML = icon(selected ? 'check' : 'plus', 11);
     });
+    modal.querySelectorAll('.modal-tab').forEach((tab) => {
+      const active = tab.dataset.modalTab === state.modalTab;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    const detailsPanel = $('#modal-panel-details');
+    const customPanel = $('#modal-panel-customize');
+    if (detailsPanel && customPanel) {
+      detailsPanel.classList.toggle('hidden', state.modalTab !== 'details');
+      customPanel.classList.toggle('hidden', state.modalTab !== 'customize');
+    }
+    const bigPrice = $('#modal-big-price');
+    if (bigPrice) bigPrice.textContent = money(unit);
     const qtyEl = $('#modal-qty');
     if (qtyEl) qtyEl.textContent = state.modalQty;
     const addBtn = $('#modal-add');
@@ -808,42 +1003,79 @@
     const item = state.modalItem;
     if (!item) return;
     const unit = computeUnitPrice(item, state.modalSelections);
+    const hasOpts = (item.options || []).length > 0;
+    const catName = categoryNameFor(item.category);
+    const visualHtml = item.image
+      ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" />`
+      : `<div class="modal-sp-icon-ring tint-${esc(item.tint)}">${icon(item.icon, 74)}</div>`;
+
     $('#modal-root').innerHTML = `
       <div class="overlay" id="item-overlay">
-        <div class="modal" role="dialog" aria-modal="true">
-          <button class="modal-close" id="close-modal" type="button" aria-label="Close">${icon('close', 18)}</button>
-          <div class="modal-hero tint-${esc(item.tint)}">${icon(item.icon, 96)}</div>
-          <div class="modal-content">
-            <div class="tags" style="margin-bottom:8px">${item.tags.map((t) => `<span class="tag ${esc(t.toLowerCase())}">${esc(t)}</span>`).join('')}</div>
-            <h2>${esc(item.name)}</h2>
-            <p class="modal-desc">${esc(item.description)}</p>
-            ${(item.options || []).map((group) => `
-              <div class="option-group" data-group="${esc(group.id)}">
-                <div class="option-group-label">${esc(group.name)}</div>
-                <div class="option-pills">
-                  ${group.options.map((opt) => {
-                    const cur = state.modalSelections[group.id];
-                    const selected = Array.isArray(cur) ? cur.includes(opt.id) : cur === opt.id;
-                    return `<button type="button" class="option-pill ${selected ? 'selected' : ''}" aria-pressed="${selected ? 'true' : 'false'}" data-group="${esc(group.id)}" data-opt="${esc(opt.id)}" data-multi="${group.multiple ? '1' : '0'}">
-                      ${esc(opt.label)}${opt.price ? `<small>+${money(opt.price)}</small>` : ''}
-                    </button>`;
-                  }).join('')}
+        <div class="modal modal-spotlight ${hasOpts ? '' : 'no-tabs'}" role="dialog" aria-modal="true">
+          <button class="modal-close dark" id="close-modal" type="button" aria-label="Close">${icon('close', 18)}</button>
+          <div class="modal-scroll">
+            <div class="modal-sp-hero">
+              <svg class="modal-sp-arc" viewBox="0 0 360 34" fill="none" aria-hidden="true">
+                <path d="M 36 30 Q 180 -6 324 30" stroke="rgba(242,204,146,0.45)" stroke-width="1.5" stroke-dasharray="4 4"/>
+                <circle cx="180" cy="12" r="4" fill="#F2CC92"/>
+              </svg>
+              <div class="modal-sp-plate">${visualHtml}</div>
+            </div>
+            ${hasOpts ? `
+              <div class="modal-tabs" role="tablist">
+                <button class="modal-tab active" type="button" role="tab" data-modal-tab="details" aria-selected="true">Details</button>
+                <button class="modal-tab" type="button" role="tab" data-modal-tab="customize" aria-selected="false">Customize</button>
+              </div>` : ''}
+            <div class="modal-content">
+              <div id="modal-panel-details">
+                <div class="modal-tag-stack">
+                  ${item.tags.map((t) => `<span class="modal-tag-pill ${esc(t.toLowerCase())}">${icon(modalTagIcon(t), 12)} ${esc(t)}</span>`).join('')}
+                  ${catName ? `<span class="modal-tag-pill">${esc(catName)}</span>` : ''}
                 </div>
-              </div>`).join('')}
-            <div class="option-group">
-              <div class="option-group-label">Note</div>
-              <textarea class="notes-input" id="item-notes" maxlength="200" placeholder="Any notes?">${esc(state.modalNotes)}</textarea>
-            </div>
-            <div class="modal-actions">
-              <div class="stepper">
-                <button type="button" id="modal-dec" aria-label="Decrease quantity">${icon('minus', 16)}</button>
-                <b id="modal-qty">${state.modalQty}</b>
-                <button type="button" id="modal-inc" aria-label="Increase quantity">${icon('plus', 16)}</button>
+                <div class="modal-head-row">
+                  <h2>${esc(item.name)}</h2>
+                  <span class="modal-big-price" id="modal-big-price">${money(unit)}</span>
+                </div>
+                <p class="modal-desc">${esc(item.description)}</p>
+                ${hasOpts ? `
+                  <div class="modal-quick-custom">
+                    <span>Choose size &amp; add-ons</span>
+                    <button type="button" id="modal-go-custom">Customize ${icon('arrow', 13)}</button>
+                  </div>` : ''}
+                <div class="option-group">
+                  <div class="option-group-label">Note</div>
+                  <textarea class="notes-input" id="item-notes" maxlength="200" placeholder="Any notes?">${esc(state.modalNotes)}</textarea>
+                </div>
               </div>
-              <button class="btn btn-primary btn-lg" id="modal-add" type="button" style="flex:1">
-                Add · ${money(unit * state.modalQty)}
-              </button>
+              ${hasOpts ? `
+                <div id="modal-panel-customize" class="hidden">
+                  ${(item.options || []).map((group) => `
+                    <div class="option-group" data-group="${esc(group.id)}">
+                      <div class="option-group-label">${esc(group.name)} <span>${group.multiple ? 'Pick any' : 'Choose one'}</span></div>
+                      <div class="opt-badge-grid">
+                        ${group.options.map((opt) => {
+                          const cur = state.modalSelections[group.id];
+                          const selected = Array.isArray(cur) ? cur.includes(opt.id) : cur === opt.id;
+                          return `<button type="button" class="opt-badge-card ${selected ? 'selected' : ''}" aria-pressed="${selected ? 'true' : 'false'}" data-group="${esc(group.id)}" data-opt="${esc(opt.id)}" data-multi="${group.multiple ? '1' : '0'}">
+                            <span class="opt-badge-label">${esc(opt.label)}</span>
+                            <span class="opt-badge-price">${opt.price ? `+${money(opt.price)}` : 'Included'}</span>
+                            <span class="opt-badge-ind">${icon(selected ? 'check' : 'plus', 11)}</span>
+                          </button>`;
+                        }).join('')}
+                      </div>
+                    </div>`).join('')}
+                </div>` : ''}
             </div>
+          </div>
+          <div class="modal-actions">
+            <div class="stepper">
+              <button type="button" id="modal-dec" aria-label="Decrease quantity">${icon('minus', 16)}</button>
+              <b id="modal-qty">${state.modalQty}</b>
+              <button type="button" id="modal-inc" aria-label="Increase quantity">${icon('plus', 16)}</button>
+            </div>
+            <button class="btn btn-primary btn-lg" id="modal-add" type="button" style="flex:1">
+              Add · ${money(unit * state.modalQty)}
+            </button>
           </div>
         </div>
       </div>`;
@@ -858,7 +1090,16 @@
       closeModal();
       toast('Added', 'success');
     });
-    $('#modal-root').querySelectorAll('.option-pill').forEach((pill) => {
+    const goCustom = $('#modal-go-custom');
+    if (goCustom) goCustom.addEventListener('click', () => { state.modalTab = 'customize'; updateItemModal(); });
+    $('#modal-root').querySelectorAll('.modal-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        if (state.modalTab === tab.dataset.modalTab) return;
+        state.modalTab = tab.dataset.modalTab;
+        updateItemModal();
+      });
+    });
+    $('#modal-root').querySelectorAll('.opt-badge-card').forEach((pill) => {
       pill.addEventListener('click', () => {
         const g = pill.dataset.group;
         const o = pill.dataset.opt;
@@ -878,8 +1119,64 @@
 
   function closeModal() { state.modalItem = null; $('#modal-root').innerHTML = ''; }
 
-  // ---------- Cart bar & drawer ----------
+  // ---------- Cart bar, mobile bottom nav & drawer ----------
+  function renderBottomNav() {
+    const root = $('#bottom-nav');
+    if (!root) return;
+    const path = location.pathname;
+    const isHome = path === '/' && !location.search.includes('table=');
+    const hide = isHome || path.startsWith('/reception') || path.startsWith('/qrcodes');
+    if (hide) { root.innerHTML = ''; return; }
+
+    const count = cartCount();
+    const totalText = count ? money(cartTotal()) : '';
+    const onTrack = path.startsWith('/track/');
+    const onMenu = !onTrack;
+
+    let nav = root.querySelector('.bottom-nav');
+    if (!nav) {
+      root.innerHTML = `
+        <nav class="bottom-nav" aria-label="Quick navigation">
+          <button class="bn-tab" id="bn-menu" type="button">${icon('menu', 20)}<span>Menu</span></button>
+          <div class="bn-center">
+            <button class="bn-fab" id="bn-cart" type="button" aria-label="Open order">
+              ${icon('cart', 22)}
+              <span class="bn-badge hidden" id="bn-badge">0</span>
+            </button>
+            <span class="bn-total" id="bn-total"></span>
+          </div>
+          <button class="bn-tab" id="bn-token" type="button">${icon('token', 20)}<span>My token</span></button>
+        </nav>`;
+      nav = root.querySelector('.bottom-nav');
+      $('#bn-menu', nav).addEventListener('click', () => {
+        if (location.pathname !== '/' || !location.search.includes('table=')) {
+          navigate(`/?table=${encodeURIComponent(state.table)}`);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+      $('#bn-cart', nav).addEventListener('click', openCartDrawer);
+      $('#bn-token', nav).addEventListener('click', () => {
+        if (state.activeOrderId) navigate(`/track/${encodeURIComponent(state.activeOrderId)}`);
+        else toast('Place an order to view your token');
+      });
+    }
+
+    const menuBtn = $('#bn-menu', nav);
+    if (menuBtn) menuBtn.classList.toggle('active', onMenu);
+    const tokenBtn = $('#bn-token', nav);
+    if (tokenBtn) tokenBtn.classList.toggle('active', onTrack);
+    const badge = $('#bn-badge', nav);
+    if (badge) {
+      badge.textContent = String(count);
+      badge.classList.toggle('hidden', count === 0);
+    }
+    const totEl = $('#bn-total', nav);
+    if (totEl && totEl.textContent !== totalText) totEl.textContent = totalText;
+  }
+
   function renderCartBar() {
+    renderBottomNav();
     const wrap = $('#cart-bar');
     if (!wrap) return;
     const count = cartCount();
@@ -1748,7 +2045,7 @@
     if (card) openItemModal(card.dataset.item);
   });
 
-  window.addEventListener('popstate', route);
+  window.addEventListener('popstate', () => { route(); renderTopbar(); renderBottomNav(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); closeDrawer(); closeFilterPopover(); } });
 
   // Fallback polling when SSE is unavailable
@@ -1777,6 +2074,7 @@
       state.socketTag = socketTag();
       route();
       renderTopbar();
+      renderBottomNav();
       connectEvents();
     } catch (err) {
       $('#view').innerHTML = `<div class="container" style="padding-top:60px"><div class="empty-state"><div class="big">${icon('warning', 48)}</div><h3>Server unavailable</h3><p>${esc(err.message)}</p></div></div>`;

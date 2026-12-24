@@ -62,12 +62,12 @@ export const items = [
   { id: 'iced-cappuccino', name: 'Iced Cappuccino', category: 'cold-beverages', price: 119, icon: 'cold', tint: 'latte', tags: ['Cold'], description: 'Chilled espresso topped with cold foam.', options: [] },
   { id: 'iced-mocha', name: 'Iced Mocha', category: 'cold-beverages', price: 139, icon: 'mocha', tint: 'cocoa', tags: ['Cold'], description: 'Espresso, cocoa & chilled milk.', options: [] },
   { id: 'irish-cream-iced-coffee', name: 'Irish Cream Iced Coffee', category: 'cold-beverages', price: 159, icon: 'cold', tint: 'bamboo', tags: ['Cold'], description: 'Iced coffee with smooth Irish cream notes.', options: [] },
-  { id: 'cosmic-berry-latte', name: 'Cosmic Berry Latte', category: 'cold-beverages', price: 179, icon: 'shake', tint: 'berry', tags: ['Cold', 'Special'], description: 'Signature berry-infused iced latte.', options: [] },
-  { id: 'cold-coffee', name: 'Cold Coffee', category: 'cold-beverages', price: 89, icon: 'shake', tint: 'cocoa', tags: ['Cold'], description: 'Thick, frothy house cold coffee.', options: [optionGroups.coldCoffeeSize, optionGroups.chocoChips] },
+  { id: 'cosmic-berry-latte', name: 'Cosmic Berry Latte', category: 'cold-beverages', price: 179, icon: 'shake', tint: 'berry', tags: ['Cold', 'Special'], image: '/dishes/cosmic-berry-latte.jpg', featured: true, description: 'Signature berry-infused iced latte.', options: [] },
+  { id: 'cold-coffee', name: 'Cold Coffee', category: 'cold-beverages', price: 89, icon: 'shake', tint: 'cocoa', tags: ['Cold'], image: '/dishes/cold-coffee.jpg', featured: true, description: 'Thick, frothy house cold coffee.', options: [optionGroups.coldCoffeeSize, optionGroups.chocoChips] },
 
   // Special Refreshers & Water
   { id: 'lemon-chill', name: 'Lemon Chill', category: 'refreshers', price: 129, icon: 'lemonade', tint: 'citrus', tags: ['Cold'], description: 'Crisp, zesty chilled lemon cooler.', options: [] },
-  { id: 'nutty-velvet', name: 'Nutty Velvet', category: 'refreshers', price: 139, icon: 'mocha', tint: 'bamboo', tags: ['Cold', 'Special'], description: 'Hazelnut special.', options: [] },
+  { id: 'nutty-velvet', name: 'Nutty Velvet', category: 'refreshers', price: 139, icon: 'mocha', tint: 'bamboo', tags: ['Cold', 'Special'], image: '/dishes/nutty-velvet.jpg', featured: true, description: 'Hazelnut special.', options: [] },
   { id: 'tropical-escape', name: 'Tropical Escape', category: 'refreshers', price: 149, icon: 'mojito', tint: 'honey', tags: ['Cold', 'Special'], description: 'Pina colada refresher.', options: [] },
   { id: 'peach-iced-tea', name: 'Peach Iced Tea', category: 'refreshers', price: 149, icon: 'lemonade', tint: 'peach', tags: ['Cold'], description: 'Lemon & peach iced tea.', options: [] },
   { id: 'mineral-water', name: 'Mineral Water (1 litre)', category: 'refreshers', price: 30, icon: 'water', tint: 'cold', tags: ['Cold'], description: 'Chilled 1 litre bottled water.', options: [] },
@@ -94,7 +94,7 @@ export const items = [
   { id: 'adrak-masala-chai', name: 'Adrak Masala Chai', category: 'tea', price: 30, icon: 'tea', tint: 'chai', tags: ['Hot'], description: 'Spiced ginger house chai.', options: [] },
   { id: 'tandoori-kuhllad-chai', name: 'Tandoori Kuhllad Chai', category: 'tea', price: 40, icon: 'tea', tint: 'bamboo', tags: ['Hot'], description: 'Smoky earthen kulhad chai.', options: [] },
   { id: 'special-tandoori-chai', name: 'Special Cup Of Tandoori Chai', category: 'tea', price: 50, icon: 'tea', tint: 'chai', tags: ['Hot', 'Special'], description: 'House special smoky tandoori chai.', options: [] },
-  { id: 'special-kesar-chai', name: 'Special Cup Of Kesar Chai', category: 'tea', price: 60, icon: 'tea', tint: 'honey', tags: ['Hot', 'Special'], description: 'Aromatic saffron-infused chai.', options: [] },
+  { id: 'special-kesar-chai', name: 'Special Cup Of Kesar Chai', category: 'tea', price: 60, icon: 'tea', tint: 'honey', tags: ['Hot', 'Special'], image: '/dishes/kesar-chai.jpg', featured: true, description: 'Aromatic saffron-infused chai.', options: [] },
 
   // Starters
   { id: 'classic-fries', name: 'Classic Fries', category: 'starters', price: 89, icon: 'fries', tint: 'honey', tags: ['Hot'], description: 'Golden crisp salted fries.', options: [] },
@@ -128,7 +128,7 @@ export const items = [
   { id: 'fungi-pizza', name: 'Fungi Pizza', category: 'pizza', price: 549, icon: 'pizza', tint: 'espresso', tags: ['Hot'], description: 'Savoury mushrooms & melted cheese.', options: [] },
   { id: 'the-goat-pizza', name: 'The Goat Pizza', category: 'pizza', price: 599, icon: 'pizza', tint: 'bamboo', tags: ['Hot'], description: 'Rich signature artisan cheese pizza.', options: [] },
   { id: '5-cheese-pizza', name: '5 Cheese Pizza', category: 'pizza', price: 649, icon: 'pizza', tint: 'honey', tags: ['Hot'], description: 'Indulgent five-cheese blend.', options: [] },
-  { id: 'eraya-special-garden-harvest', name: 'Eraya Special Garden Harvest Pizzeria', category: 'pizza', price: 699, icon: 'pizza', tint: 'matcha', tags: ['Hot', 'Special'], description: 'Our house signature garden harvest pizza.', options: [] },
+  { id: 'eraya-special-garden-harvest', name: 'Eraya Special Garden Harvest Pizzeria', category: 'pizza', price: 699, icon: 'pizza', tint: 'matcha', tags: ['Hot', 'Special'], image: '/dishes/garden-harvest-pizza.jpg', featured: true, description: 'Our house signature garden harvest pizza.', options: [] },
 
   // Sandwiches
   { id: 'veg-grilled-sandwich', name: 'Veg Grilled Sandwich', category: 'sandwiches', price: 79, icon: 'sandwich', tint: 'matcha', tags: ['Hot'], description: 'Crisp grilled veggie sandwich.', options: [] },
