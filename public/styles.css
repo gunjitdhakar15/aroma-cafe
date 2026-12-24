@@ -1052,29 +1052,12 @@ p { margin: 0; }
   transition: opacity .26s ease, transform .34s cubic-bezier(.22, 1, .36, 1), border-color .2s;
   display: grid; place-items: center;
 }
-.sp-side.prev { margin-right: -30px; }
-.sp-side.next { margin-left: -30px; }
+.sp-side.prev { margin-right: -24px; }
+.sp-side.next { margin-left: -24px; }
 .sp-side:hover { opacity: .78; transform: scale(.98); border-color: rgba(242, 204, 146, .55); }
 .sp-side-media { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; }
 .sp-side-media img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
 .sp-side-media .sp-icon-ring .ico { width: 42px; height: 42px; }
-.sp-stage-arrow {
-  position: relative; z-index: 4;
-  flex: 0 0 auto;
-  width: 42px; height: 42px; border-radius: 50%;
-  border: 1.5px solid rgba(242, 204, 146, .58);
-  background: rgba(36, 24, 18, .86);
-  backdrop-filter: blur(6px);
-  color: #FFE8C8;
-  display: grid; place-items: center; padding: 0;
-  box-shadow: 0 8px 20px rgba(10, 5, 2, .45);
-  transition: background-color .16s, transform .15s, border-color .16s;
-}
-.sp-stage-arrow.prev { margin-right: -18px; }
-.sp-stage-arrow.prev .ico { transform: rotate(180deg); }
-.sp-stage-arrow.next { margin-left: -18px; }
-.sp-stage-arrow:hover { background: var(--accent); border-color: #F2CC92; transform: scale(1.06); }
-.sp-stage-arrow:active { transform: scale(.94); }
 .sp-plate {
   position: relative; z-index: 3;
   flex: 0 0 auto;
@@ -1355,12 +1338,9 @@ p { margin: 0; }
   .sp-body { grid-template-columns: 1fr; gap: 16px; }
   .sp-stage { min-height: 190px; }
   .sp-side { width: 82px; }
-  .sp-side.prev { margin-right: -24px; }
-  .sp-side.next { margin-left: -24px; }
+  .sp-side.prev { margin-right: -18px; }
+  .sp-side.next { margin-left: -18px; }
   .sp-side-media .sp-icon-ring .ico { width: 32px; height: 32px; }
-  .sp-stage-arrow { width: 36px; height: 36px; }
-  .sp-stage-arrow.prev { margin-right: -14px; }
-  .sp-stage-arrow.next { margin-left: -14px; }
   .sp-visual { order: -1; }
   .sp-plate { width: 168px; }
   .sp-title { font-size: 32px; }
@@ -1382,6 +1362,21 @@ p { margin: 0; }
 }
 
 /* ---------- Print (token & QR sheets) ---------- */
+/* ---------- Previous tokens ---------- */
+.token-history, .home-tokens { margin-top: 16px; text-align: center; }
+.home-tokens { width: 100%; margin-top: 18px; }
+.th-label { display: block; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.th-list { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.token-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 11px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface);
+  font-size: 12px; font-weight: 700; color: var(--ink-2);
+  transition: border-color .15s, background .15s;
+}
+.token-chip:hover { border-color: var(--accent); }
+.token-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
 @media print {
   body { background: #fff; }
   .topbar, .cart-bar-wrap, .bottom-nav-root, .toast-root, .page-head, .qr-toolbar, .ticket-actions, .no-print { display: none !important; }

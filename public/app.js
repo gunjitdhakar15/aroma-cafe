@@ -18,6 +18,7 @@
     table: localStorage.getItem('aroma_table') || 'T01',
     cart: JSON.parse(localStorage.getItem('aroma_cart') || '[]'),
     activeOrderId: localStorage.getItem('aroma_order') || null,
+    myOrders: JSON.parse(localStorage.getItem('aroma_orders') || '[]'),
     activeOrder: null,
     orders: [],
     bells: [],
@@ -298,6 +299,13 @@
             <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Reception</button>
             ${state.organizer ? '<a class="btn btn-dark btn-block" href="/reception" data-link>Open reception</a>' : ''}
           </div>
+          ${state.myOrders.length ? `
+            <div class="home-tokens">
+              <span class="th-label">Your tokens</span>
+              <div class="th-list">
+                ${state.myOrders.slice(0, 6).map((o) => `<a class="token-chip" href="/track/${encodeURIComponent(o.id)}" data-link>${esc(o.tokenLabel)} · ${esc(o.table)}</a>`).join('')}
+              </div>
+            </div>` : ''}
           ${cfg.instagram ? `<a class="ig-link" href="${esc(cfg.instagram)}" target="_blank" rel="noopener noreferrer">${icon('instagram', 15)} ${esc(cfg.instagramHandle || 'Instagram')}</a>` : ''}
         </div>
       </div>`;
@@ -433,8 +441,6 @@
 
     const prevSide = $('#sp-side-prev');
     const nextSide = $('#sp-side-next');
-    const prevArrow = $('#sp-prev');
-    const nextArrow = $('#sp-next');
     if (prevSide) {
       prevSide.classList.toggle('hidden', !hasMultiple);
       prevSide.setAttribute('aria-label', `Previous: ${prevItem.name}`);
@@ -447,8 +453,6 @@
       const nm = nextSide.querySelector('.sp-side-media');
       if (nm) nm.innerHTML = spotlightSideMediaHtml(nextItem);
     }
-    if (prevArrow) prevArrow.classList.toggle('hidden', !hasMultiple);
-    if (nextArrow) nextArrow.classList.toggle('hidden', !hasMultiple);
 
     const dot = $('#sp-arc-dot');
     if (dot) {
@@ -542,11 +546,9 @@
                 <button class="sp-side prev ${hasMultiple ? '' : 'hidden'}" id="sp-side-prev" type="button" aria-label="Previous: ${esc(prevItem.name)}">
                   <span class="sp-side-media">${spotlightSideMediaHtml(prevItem)}</span>
                 </button>
-                <button class="sp-stage-arrow prev ${hasMultiple ? '' : 'hidden'}" id="sp-prev" type="button" aria-label="Previous dish">${icon('arrow', 18)}</button>
                 <div class="sp-plate" id="sp-plate">
                   <div class="sp-media-slot" id="sp-media-slot">${spotlightMediaHtml(item)}</div>
                 </div>
-                <button class="sp-stage-arrow next ${hasMultiple ? '' : 'hidden'}" id="sp-next" type="button" aria-label="Next dish">${icon('arrow', 18)}</button>
                 <button class="sp-side next ${hasMultiple ? '' : 'hidden'}" id="sp-side-next" type="button" aria-label="Next: ${esc(nextItem.name)}">
                   <span class="sp-side-media">${spotlightSideMediaHtml(nextItem)}</span>
                 </button>
@@ -604,6 +606,9 @@
     const card = $('#spotlight-card');
     const pills = $('#sp-pills');
     if (!list.length || !card || !pills) return;
+    const sig = list.map((it) => it.id).join('|');
+    if (state.spotlightSig === sig && state.spotlightIndex === 0) return;
+    state.spotlightSig = sig;
     state.spotlightIndex = 0;
     pills.innerHTML = list.map((it, idx) => `<button class="sp-pill ${idx === 0 ? 'active' : ''}" type="button" data-sp-idx="${idx}">${esc(shortSpotlightName(it))}</button>`).join('');
     updateSpotlight(0, 1);
@@ -612,8 +617,6 @@
   function bindSpotlight() {
     const card = $('#spotlight-card');
     if (!card) return;
-    $('#sp-prev').addEventListener('click', () => updateSpotlight(state.spotlightIndex - 1, -1));
-    $('#sp-next').addEventListener('click', () => updateSpotlight(state.spotlightIndex + 1, 1));
     $('#sp-side-prev').addEventListener('click', () => updateSpotlight(state.spotlightIndex - 1, -1));
     $('#sp-side-next').addEventListener('click', () => updateSpotlight(state.spotlightIndex + 1, 1));
     $('#sp-add').addEventListener('click', (e) => {
@@ -1511,6 +1514,11 @@
     state.customerName = '';
     state.activeOrderId = order.id;
     localStorage.setItem('aroma_order', order.id);
+    state.myOrders = [
+      { id: order.id, tokenLabel: order.tokenLabel, table: order.table, at: order.createdAt },
+      ...state.myOrders.filter((o) => o.id !== order.id),
+    ].slice(0, 30);
+    localStorage.setItem('aroma_orders', JSON.stringify(state.myOrders));
     state.activeOrder = order;
     closeDrawer();
     renderCartBar();
@@ -1675,6 +1683,13 @@
               </div>
             </div>
           </div>
+          ${state.myOrders.length > 1 ? `
+            <div class="token-history">
+              <span class="th-label">Your tokens</span>
+              <div class="th-list">
+                ${state.myOrders.map((o) => `<a class="token-chip ${o.id === order.id ? 'active' : ''}" href="/track/${encodeURIComponent(o.id)}" data-link>${esc(o.tokenLabel)} · ${esc(o.table)}</a>`).join('')}
+              </div>
+            </div>` : ''}
         </div>
       </div>`;
 
