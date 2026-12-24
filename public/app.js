@@ -212,10 +212,10 @@
     $('#topbar').innerHTML = `
       <div class="container topbar-inner">
         <a class="brand" href="${isHome ? '/' : `/?table=${encodeURIComponent(state.table)}`}" data-link>
-          <div class="brand-mark">${icon('brand', 28)}</div>
+          <div class="brand-mark"><img src="/eraya-logo.png" alt="${esc(cfg.cafeName)} logo" /></div>
           <div>
             <div class="brand-name">${esc(cfg.cafeName)}</div>
-            <div class="brand-tag">${esc(cfg.tagline)}</div>
+            <div class="brand-tag">${esc(cfg.cafeSubtitle || cfg.tagline)}</div>
           </div>
         </a>
         ${isHome ? '' : `
@@ -278,25 +278,28 @@
 
   function renderHome() {
     $('#cart-bar').innerHTML = '';
+    const cfg = state.boot.config;
+    const title = cfg.cafeSubtitle ? `${esc(cfg.cafeName)} ${esc(cfg.cafeSubtitle)}` : esc(cfg.cafeName);
     $('#view').innerHTML = `
       <div class="home-wrap">
         <div class="home-card" id="home-card">
-          <div class="home-mark">${icon('brand', 52)}</div>
-          <span class="eyebrow" style="margin-top:14px">${icon('sparkle', 14)} ${esc(state.boot.config.greeting)}</span>
-          <h1 class="home-title">${esc(state.boot.config.cafeName)}</h1>
-          <p class="home-tag">${esc(state.boot.config.tagline)}</p>
+          <div class="home-logo"><img src="/eraya-logo.png" alt="${title}" /></div>
+          <span class="eyebrow" style="margin-top:16px">${icon('bamboo', 14)} ${esc(cfg.greeting)}</span>
+          <h1 class="home-title">${esc(cfg.cafeName)}</h1>
+          <p class="home-tag">${esc(cfg.tagline)}${cfg.address ? ` · ${esc(cfg.address)}` : ''}</p>
           <div class="home-actions">
             <button class="btn btn-primary btn-lg btn-block" id="home-customer" type="button">${icon('menu', 18)} Continue as customer</button>
             <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Reception</button>
             ${state.organizer ? '<a class="btn btn-dark btn-block" href="/reception" data-link>Open reception</a>' : ''}
           </div>
+          ${cfg.instagram ? `<a class="ig-link" href="${esc(cfg.instagram)}" target="_blank" rel="noopener noreferrer">${icon('instagram', 15)} ${esc(cfg.instagramHandle || 'Instagram')}</a>` : ''}
         </div>
       </div>`;
     $('#home-customer').addEventListener('click', () => {
       state.pickedTable = state.table;
       $('#home-card').innerHTML = `
-        <div class="home-mark">${icon('brand', 52)}</div>
-        <h1 class="home-title" style="font-size:32px">Your table</h1>
+        <div class="home-logo sm"><img src="/eraya-logo.png" alt="${title}" /></div>
+        <h1 class="home-title" style="font-size:36px">Your table</h1>
         <p class="home-tag">Choose where you're seated</p>
         <div class="table-picker" id="table-picker">
           ${state.boot.tables.map((t) => `<button class="table-choice ${t === state.pickedTable ? 'selected' : ''}" data-table="${esc(t)}" type="button">${esc(t)}</button>`).join('')}
@@ -312,8 +315,8 @@
     });
     $('#home-organizer').addEventListener('click', () => {
       $('#home-card').innerHTML = `
-        <div class="home-mark">${icon('brand', 52)}</div>
-        <h1 class="home-title" style="font-size:32px">${esc(state.boot.config.cafeName)}</h1>
+        <div class="home-logo sm"><img src="/eraya-logo.png" alt="${title}" /></div>
+        <h1 class="home-title" style="font-size:36px">${esc(cfg.cafeName)}</h1>
         <p class="home-tag">Reception sign in</p>
         ${loginFormHtml('/reception', true)}`;
       bindLoginForm('/reception', renderHome);
@@ -322,11 +325,12 @@
 
   function renderLoginGate(redirectTo) {
     $('#cart-bar').innerHTML = '';
+    const cfg = state.boot.config;
     $('#view').innerHTML = `
       <div class="home-wrap">
         <div class="home-card">
-          <div class="home-mark">${icon('brand', 52)}</div>
-          <h1 class="home-title" style="font-size:32px">${esc(state.boot.config.cafeName)}</h1>
+          <div class="home-logo sm"><img src="/eraya-logo.png" alt="${esc(cfg.cafeName)}" /></div>
+          <h1 class="home-title" style="font-size:36px">${esc(cfg.cafeName)}</h1>
           <p class="home-tag">Reception sign in</p>
           ${loginFormHtml(redirectTo)}
         </div>
@@ -340,8 +344,9 @@
     $('#view').innerHTML = `
       <section class="hero container">
         <div class="hero-copy">
-          <h1>Good food, <em>zero waiting</em> in line.</h1>
-          <p>Choose from your table. We'll call your token when it's ready.</p>
+          <span class="eyebrow">${icon('bamboo', 14)} ${esc(cfg.cafeName)}${cfg.cafeSubtitle ? ` ${esc(cfg.cafeSubtitle)}` : ''} · ${esc(cfg.address)}</span>
+          <h1>Brewed slow, <em>served calmly</em> at your table.</h1>
+          <p>Order coffee, mocktails, wood-fired bites & chai right from your seat. We'll call your token when it's ready.</p>
         </div>
         <div class="hero-card">
           <div class="hc-top">
@@ -349,10 +354,11 @@
               <div class="hc-label">Table</div>
               <div class="hc-table">${esc(state.table)}</div>
             </div>
-            <div class="hc-pill">${icon('tray', 14)} Dine-in</div>
+            <div class="hc-pill">${icon('leaf', 14)} Dine-in</div>
           </div>
           <div class="hc-bottom">
-            <span>${esc(cfg.address)}</span>
+            <span>${icon('pin', 14)} ${esc(cfg.address)}</span>
+            ${cfg.instagram ? `<a class="hc-ig" href="${esc(cfg.instagram)}" target="_blank" rel="noopener noreferrer">${icon('instagram', 14)} ${esc(cfg.instagramHandle || 'Instagram')}</a>` : ''}
           </div>
         </div>
       </section>
@@ -360,18 +366,18 @@
       <section class="container">
         <div class="menu-controls">
           <div class="search-row">
-            <label class="search-box"><span>${icon('search', 17)}</span><input id="dish-search" type="search" placeholder="Search menu" value="${esc(state.search)}" /></label>
+            <label class="search-box"><span>${icon('search', 17)}</span><input id="dish-search" type="search" placeholder="Search coffee, mojitos, pizza, chai…" value="${esc(state.search)}" /></label>
             <button class="btn btn-ghost" id="open-cart-btn" type="button">${icon('cart', 16)} <b id="ctrl-cart-count">${cartCount()}</b></button>
           </div>
           <div class="category-rail" id="category-rail">
-            <button class="cat-chip ${state.category === 'all' ? 'active' : ''}" data-cat="all" type="button">${icon('sparkle', 18)} All</button>
+            <button class="cat-chip ${state.category === 'all' ? 'active' : ''}" data-cat="all" type="button">${icon('bamboo', 18)} All</button>
             ${state.boot.categories.map((c) => `
               <button class="cat-chip ${state.category === c.id ? 'active' : ''}" data-cat="${esc(c.id)}" type="button">
                 ${icon(c.icon, 19)}${esc(c.name)}
               </button>`).join('')}
           </div>
           <div class="filter-group" id="filter-group">
-            ${[['all', 'sparkle', 'All'], ['bestseller', 'star', 'Popular'], ['veg', 'leaf', 'Veg'], ['vegan', 'leaf', 'Vegan'], ['quick', 'snow', 'Cold']].map(([id, ico, label]) => `
+            ${[['all', 'sparkle', 'All'], ['special', 'star', 'Special'], ['hot', 'flame', 'Hot'], ['cold', 'snow', 'Cold'], ['under150', 'tag', 'Under ₹150']].map(([id, ico, label]) => `
               <button class="filter-chip ${state.filter === id ? 'active' : ''}" data-filter="${id}" type="button">${icon(ico, 14)} ${label}</button>
             `).join('')}
           </div>
@@ -415,11 +421,22 @@
     const q = state.search.trim().toLowerCase();
     return state.boot.items.filter((item) => {
       if (state.category !== 'all' && item.category !== state.category) return false;
-      if (state.filter === 'bestseller' && !item.tags.includes('Bestseller')) return false;
-      if (state.filter === 'veg' && !item.tags.some((t) => /veg/i.test(t))) return false;
-      if (state.filter === 'vegan' && !item.tags.includes('Vegan')) return false;
-      if (state.filter === 'quick' && !item.tags.some((t) => /cold|iced/i.test(t))) return false;
+      if (state.filter === 'special' && !item.tags.some((t) => /special|bestseller/i.test(t))) return false;
+      if (state.filter === 'hot' && !item.tags.some((t) => /hot/i.test(t))) return false;
+      if (state.filter === 'cold' && !item.tags.some((t) => /cold|iced/i.test(t))) return false;
+      if (state.filter === 'under150' && item.price >= 150) return false;
       if (q && !`${item.name} ${item.description} ${item.tags.join(' ')}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  function filteredAskItems() {
+    const ask = (state.boot.config && state.boot.config.askAtCounter) || [];
+    if (!ask.length || state.filter !== 'all') return [];
+    const q = state.search.trim().toLowerCase();
+    return ask.filter((item) => {
+      if (state.category !== 'all' && item.category !== state.category) return false;
+      if (q && !`${item.name} ${item.description}`.toLowerCase().includes(q)) return false;
       return true;
     });
   }
@@ -461,25 +478,27 @@
     const grid = $('#menu-grid');
     if (!grid) return;
     const list = filteredItems();
+    const askList = filteredAskItems();
+    const totalShown = list.length + askList.length;
     const cat = state.boot.categories.find((c) => c.id === state.category);
-    $('#section-title').innerHTML = cat ? `${icon(cat.icon, 21)} ${esc(cat.name)}` : `${icon('menu', 20)} Menu`;
-    $('#section-count').textContent = `${list.length} items`;
+    $('#section-title').innerHTML = cat ? `${icon(cat.icon, 21)} ${esc(cat.name)}` : `${icon('bamboo', 21)} Menu`;
+    $('#section-count').textContent = `${totalShown} item${totalShown === 1 ? '' : 's'}`;
     const ctrlCount = $('#ctrl-cart-count');
     if (ctrlCount) ctrlCount.textContent = cartCount();
 
-    if (!list.length) {
+    if (!totalShown) {
       grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="big">${icon('empty', 48)}</div><h3>No items found</h3></div>`;
       return;
     }
 
-    grid.innerHTML = list.map((item) => {
+    const pricedHtml = list.map((item) => {
       const inCart = itemCartQty(item.id);
-      const best = item.tags.includes('Bestseller');
+      const special = item.tags.some((t) => /special|bestseller/i.test(t));
       return `
         <article class="dish-card" data-item="${esc(item.id)}">
           <div class="dish-visual tint-${esc(item.tint)}">
-            ${best ? `<span class="badge">${icon('star', 12)} Popular</span>` : ''}
-            ${icon(item.icon, 72)}
+            ${special ? `<span class="badge">${icon('star', 12)} Special</span>` : ''}
+            ${icon(item.icon, 68)}
           </div>
           <div class="dish-body">
             <div class="dish-title-row">
@@ -488,12 +507,33 @@
             </div>
             <p class="dish-desc">${esc(item.description)}</p>
             <div class="dish-foot">
-              <div class="tags">${item.tags.filter((t) => t !== 'Bestseller').slice(0, 2).map((t) => `<span class="tag ${esc(t.toLowerCase())}">${esc(t)}</span>`).join('')}</div>
+              <div class="tags">${item.tags.filter((t) => !/special|bestseller/i.test(t)).slice(0, 2).map((t) => `<span class="tag ${esc(t.toLowerCase())}">${esc(t)}</span>`).join('')}</div>
               <div class="dish-action" style="flex:0 0 auto;display:flex">${dishActionHtml(item, inCart)}</div>
             </div>
           </div>
         </article>`;
     }).join('');
+
+    const askHtml = askList.map((item) => `
+      <article class="dish-card ask-only" data-ask="${esc(item.name)}">
+        <div class="dish-visual tint-${esc(item.tint)}">
+          <span class="badge">${icon('leaf', 12)} Pasta</span>
+          ${icon(item.icon, 68)}
+        </div>
+        <div class="dish-body">
+          <div class="dish-title-row">
+            <h3 class="dish-name">${esc(item.name)}</h3>
+            <span class="dish-price ask">Ask price</span>
+          </div>
+          <p class="dish-desc">${esc(item.description)}</p>
+          <div class="dish-foot">
+            <div class="tags"><span class="tag ask">Order at counter</span></div>
+            <span class="ask-pill">Ask staff</span>
+          </div>
+        </div>
+      </article>`).join('');
+
+    grid.innerHTML = pricedHtml + askHtml;
   }
 
   // Quick increment / decrement for an item with no required options
@@ -863,7 +903,7 @@
         name: state.boot.config.cafeName,
         description: `Table ${state.table}`,
         order_id: session.razorpayOrderId,
-        theme: { color: '#C26235' },
+        theme: { color: '#4E6345' },
         handler: async (response) => {
           try {
             const { order } = await api('/api/payments/verify', {
@@ -1481,6 +1521,8 @@
     if (inc) { e.stopPropagation(); quickChange(inc.dataset.inc, 1); return; }
     const dec = e.target.closest('[data-dec]');
     if (dec) { e.stopPropagation(); quickChange(dec.dataset.dec, -1); return; }
+    const ask = e.target.closest('[data-ask]');
+    if (ask) { toast(`Ask our staff for ${ask.dataset.ask} price`); return; }
     const card = e.target.closest('[data-item]');
     if (card) openItemModal(card.dataset.item);
   });

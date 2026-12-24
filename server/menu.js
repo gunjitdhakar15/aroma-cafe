@@ -1,221 +1,148 @@
 const config = {
-  cafeName: 'Aroma',
-  tagline: 'Good coffee, better mornings',
+  cafeName: 'Eraya',
+  cafeSubtitle: 'Café',
+  tagline: 'Bamboo · Brews · Bites',
   currency: '₹',
   taxRate: 0.05,
-  estimatedPrepMinutes: 8,
-  address: '42 Linden Street, Koramangala',
-  greeting: 'Scan · Order · Sip',
+  estimatedPrepMinutes: 12,
+  address: 'Jaipur',
+  greeting: 'Scan · Order · Unwind',
+  instagram: 'https://www.instagram.com/eraya.cafe.jaipur/',
+  instagramHandle: '@eraya.cafe.jaipur',
+  askAtCounter: [
+    { id: 'arrabbiata-pasta', name: 'Arrabbiata Pasta', category: 'pasta', icon: 'pasta', tint: 'peach', description: 'Tangy spiced tomato sauce.' },
+    { id: 'alfredo-pasta', name: 'Alfredo Pasta', category: 'pasta', icon: 'pasta', tint: 'bamboo', description: 'Rich creamy white sauce.' },
+    { id: 'pink-sauce-pasta', name: 'Pink Sauce Pasta', category: 'pasta', icon: 'pasta', tint: 'berry', description: 'Creamy tomato blend.' },
+  ],
 };
 
 const categories = [
-  { id: 'coffee', name: 'Coffee', icon: 'coffee' },
-  { id: 'tea', name: 'Tea & Coolers', icon: 'tea' },
-  { id: 'brunch', name: 'Breakfast', icon: 'pancakes' },
-  { id: 'bakery', name: 'Bakery', icon: 'croissant' },
-  { id: 'plates', name: 'Plates', icon: 'sandwich' },
-  { id: 'desserts', name: 'Desserts', icon: 'cake' },
+  { id: 'hot-beverages', name: 'Hot Coffee', icon: 'coffee' },
+  { id: 'cold-beverages', name: 'Cold Coffee', icon: 'cold' },
+  { id: 'refreshers', name: 'Refreshers', icon: 'lemonade' },
+  { id: 'mocktails', name: 'Mocktails', icon: 'mojito' },
+  { id: 'shakes', name: 'Shakes', icon: 'shake' },
+  { id: 'tea', name: 'Tea', icon: 'tea' },
+  { id: 'starters', name: 'Starters', icon: 'fries' },
+  { id: 'garlic-bread', name: 'Garlic Bread', icon: 'garlic' },
+  { id: 'special-menu', name: 'Special Menu', icon: 'sparkle' },
+  { id: 'pizza', name: 'Pizza', icon: 'pizza' },
+  { id: 'sandwiches', name: 'Sandwiches', icon: 'sandwich' },
+  { id: 'burgers', name: 'Burgers', icon: 'burger' },
+  { id: 'pasta', name: 'Pasta', icon: 'pasta' },
 ];
 
 const optionGroups = {
-  size: {
-    id: 'size',
-    name: 'Size',
-    required: true,
+  coldCoffeeSize: {
+    id: 'size', name: 'Size', required: true,
     options: [
       { id: 'regular', label: 'Regular', price: 0 },
-      { id: 'large', label: 'Large', price: 60 },
+      { id: 'large', label: 'Large', price: 30 },
     ],
   },
-  milk: {
-    id: 'milk',
-    name: 'Milk',
-    required: true,
+  chocoChips: {
+    id: 'extras', name: 'Add-on', required: false, multiple: true,
     options: [
-      { id: 'whole', label: 'Whole', price: 0 },
-      { id: 'oat', label: 'Oat', price: 50 },
-      { id: 'almond', label: 'Almond', price: 50 },
-      { id: 'black', label: 'None', price: 0 },
-    ],
-  },
-  sweetness: {
-    id: 'sweetness',
-    name: 'Sweetness',
-    required: true,
-    options: [
-      { id: 'normal', label: 'Regular', price: 0 },
-      { id: 'less', label: 'Less', price: 0 },
-      { id: 'none', label: 'None', price: 0 },
-    ],
-  },
-  extras: {
-    id: 'extras',
-    name: 'Extras',
-    required: false,
-    multiple: true,
-    options: [
-      { id: 'shot', label: 'Extra shot', price: 40 },
-      { id: 'whip', label: 'Cream', price: 35 },
-      { id: 'syrup', label: 'Vanilla', price: 30 },
-    ],
-  },
-  bread: {
-    id: 'bread',
-    name: 'Bread',
-    required: true,
-    options: [
-      { id: 'sourdough', label: 'Sourdough', price: 0 },
-      { id: 'ciabatta', label: 'Ciabatta', price: 0 },
-      { id: 'glutenfree', label: 'Gluten-free', price: 60 },
+      { id: 'choco-chips', label: 'Choco chips', price: 10 },
     ],
   },
 };
 
 const items = [
-  {
-    id: 'espresso', name: 'Espresso', category: 'coffee', price: 140,
-    icon: 'coffee', tint: 'espresso', tags: ['Hot', 'Veg'],
-    description: 'Double shot · cocoa & hazelnut.',
-    options: [optionGroups.extras],
-  },
-  {
-    id: 'cappuccino', name: 'Cappuccino', category: 'coffee', price: 190,
-    icon: 'coffee', tint: 'latte', tags: ['Bestseller', 'Hot', 'Veg'],
-    description: 'Silky foam · double espresso.',
-    options: [optionGroups.size, optionGroups.milk, optionGroups.extras],
-  },
-  {
-    id: 'latte', name: 'House Latte', category: 'coffee', price: 210,
-    icon: 'mocha', tint: 'latte', tags: ['Hot', 'Veg'],
-    description: 'Smooth espresso & steamed milk.',
-    options: [optionGroups.size, optionGroups.milk, optionGroups.extras],
-  },
-  {
-    id: 'cold-brew', name: 'Cold Brew', category: 'coffee', price: 230,
-    icon: 'cold', tint: 'cold', tags: ['Cold', 'Vegan'],
-    description: '18-hour steep · naturally sweet.',
-    options: [optionGroups.size, optionGroups.extras],
-  },
-  {
-    id: 'mocha', name: 'Dark Mocha', category: 'coffee', price: 250,
-    icon: 'mocha', tint: 'cocoa', tags: ['Hot', 'Bestseller', 'Veg'],
-    description: 'Dark chocolate & espresso.',
-    options: [optionGroups.size, optionGroups.milk, optionGroups.extras],
-  },
-  {
-    id: 'masala-chai', name: 'Masala Chai', category: 'tea', price: 150,
-    icon: 'tea', tint: 'chai', tags: ['Hot', 'Veg'],
-    description: 'Assam tea · cardamom & ginger.',
-    options: [optionGroups.size, optionGroups.milk],
-  },
-  {
-    id: 'matcha', name: 'Matcha Latte', category: 'tea', price: 260,
-    icon: 'matcha', tint: 'matcha', tags: ['Veg'],
-    description: 'Ceremonial Uji matcha.',
-    options: [optionGroups.size, optionGroups.milk, optionGroups.sweetness],
-  },
-  {
-    id: 'lemonade', name: 'Mint Lemonade', category: 'tea', price: 180,
-    icon: 'lemonade', tint: 'citrus', tags: ['Cold', 'Vegan'],
-    description: 'Fresh lemon, mint & basil.',
-    options: [optionGroups.size, optionGroups.sweetness],
-  },
-  {
-    id: 'iced-tea', name: 'Peach Iced Tea', category: 'tea', price: 170,
-    icon: 'cold', tint: 'peach', tags: ['Cold', 'Vegan'],
-    description: 'Black tea & ripe peach.',
-    options: [optionGroups.size, optionGroups.sweetness],
-  },
-  {
-    id: 'pancakes', name: 'Pancake Stack', category: 'brunch', price: 290,
-    icon: 'pancakes', tint: 'honey', tags: ['Bestseller', 'Veg'],
-    description: 'Maple syrup, butter & berries.',
-    options: [optionGroups.extras],
-  },
-  {
-    id: 'avocado-toast', name: 'Avo Toast', category: 'brunch', price: 320,
-    icon: 'avocado', tint: 'matcha', tags: ['Vegan'],
-    description: 'Avocado, chilli & lemon.',
-    options: [optionGroups.bread, optionGroups.extras],
-  },
-  {
-    id: 'eggs-benedict', name: 'Eggs Florentine', category: 'brunch', price: 360,
-    icon: 'eggs', tint: 'honey', tags: ['Non-veg'],
-    description: 'Poached eggs, spinach & hollandaise.',
-    options: [optionGroups.bread],
-  },
-  {
-    id: 'granola', name: 'Berry Yoghurt Bowl', category: 'brunch', price: 270,
-    icon: 'bowl', tint: 'berry', tags: ['Veg'],
-    description: 'Granola, berries & honey.',
-    options: [],
-  },
-  {
-    id: 'croissant', name: 'Butter Croissant', category: 'bakery', price: 160,
-    icon: 'croissant', tint: 'honey', tags: ['Bestseller', 'Veg'],
-    description: 'Flaky, baked fresh daily.',
-    options: [],
-  },
-  {
-    id: 'pain-au-chocolat', name: 'Pain au Chocolat', category: 'bakery', price: 190,
-    icon: 'croissant', tint: 'cocoa', tags: ['Veg'],
-    description: 'Buttery pastry & dark chocolate.',
-    options: [],
-  },
-  {
-    id: 'cinnamon-roll', name: 'Cinnamon Roll', category: 'bakery', price: 180,
-    icon: 'roll', tint: 'chai', tags: ['Veg'],
-    description: 'Cinnamon, cardamom & glaze.',
-    options: [],
-  },
-  {
-    id: 'banana-bread', name: 'Banana Bread', category: 'bakery', price: 150,
-    icon: 'bread', tint: 'honey', tags: ['Veg'],
-    description: 'Toasted with walnuts & butter.',
-    options: [],
-  },
-  {
-    id: 'sandwich', name: 'Veg Panini', category: 'plates', price: 310,
-    icon: 'sandwich', tint: 'matcha', tags: ['Veg'],
-    description: 'Roasted veg, pesto & mozzarella.',
-    options: [optionGroups.bread],
-  },
-  {
-    id: 'chicken-panini', name: 'Chicken Panini', category: 'plates', price: 360,
-    icon: 'sandwich', tint: 'peach', tags: ['Non-veg'],
-    description: 'Chicken, onion & mint chutney.',
-    options: [optionGroups.bread],
-  },
-  {
-    id: 'fries', name: 'Truffle Fries', category: 'plates', price: 220,
-    icon: 'fries', tint: 'honey', tags: ['Bestseller', 'Veg'],
-    description: 'Truffle oil, parmesan & parsley.',
-    options: [],
-  },
-  {
-    id: 'soup', name: 'Tomato Soup', category: 'plates', price: 240,
-    icon: 'soup', tint: 'peach', tags: ['Veg', 'Vegan'],
-    description: 'Roasted tomato & basil.',
-    options: [],
-  },
-  {
-    id: 'tiramisu', name: 'Tiramisu', category: 'desserts', price: 280,
-    icon: 'cake', tint: 'cocoa', tags: ['Bestseller', 'Veg'],
-    description: 'Espresso & mascarpone.',
-    options: [],
-  },
-  {
-    id: 'brownie', name: 'Fudge Brownie', category: 'desserts', price: 290,
-    icon: 'brownie', tint: 'cocoa', tags: ['Hot', 'Veg'],
-    description: 'Warm brownie & vanilla scoop.',
-    options: [],
-  },
-  {
-    id: 'cheesecake', name: 'Berry Cheesecake', category: 'desserts', price: 300,
-    icon: 'cake', tint: 'berry', tags: ['Veg'],
-    description: 'Baked cheesecake & berry compote.',
-    options: [],
-  },
+  // Hot Beverages
+  { id: 'espresso', name: 'Espresso', category: 'hot-beverages', price: 69, icon: 'coffee', tint: 'espresso', tags: ['Hot'], description: 'Rich single shot espresso.', options: [] },
+  { id: 'americano', name: 'Americano', category: 'hot-beverages', price: 79, icon: 'coffee', tint: 'espresso', tags: ['Hot'], description: 'Espresso lengthened with hot water.', options: [] },
+  { id: 'cafe-latte', name: 'Cafe Latte', category: 'hot-beverages', price: 89, icon: 'coffee', tint: 'latte', tags: ['Hot'], description: 'Smooth espresso with steamed milk.', options: [] },
+  { id: 'cappuccino', name: 'Cappuccino', category: 'hot-beverages', price: 99, icon: 'coffee', tint: 'latte', tags: ['Hot'], description: 'Classic espresso with velvety foam.', options: [] },
+
+  // Cold Beverages
+  { id: 'iced-americano', name: 'Iced Americano', category: 'cold-beverages', price: 89, icon: 'cold', tint: 'cold', tags: ['Cold'], description: 'Chilled espresso over ice.', options: [] },
+  { id: 'iced-latte', name: 'Iced Latte', category: 'cold-beverages', price: 99, icon: 'cold', tint: 'latte', tags: ['Cold'], description: 'Espresso poured over cold milk & ice.', options: [] },
+  { id: 'iced-cappuccino', name: 'Iced Cappuccino', category: 'cold-beverages', price: 119, icon: 'cold', tint: 'latte', tags: ['Cold'], description: 'Chilled espresso topped with cold foam.', options: [] },
+  { id: 'iced-mocha', name: 'Iced Mocha', category: 'cold-beverages', price: 139, icon: 'mocha', tint: 'cocoa', tags: ['Cold'], description: 'Espresso, cocoa & chilled milk.', options: [] },
+  { id: 'irish-cream-iced-coffee', name: 'Irish Cream Iced Coffee', category: 'cold-beverages', price: 159, icon: 'cold', tint: 'bamboo', tags: ['Cold'], description: 'Iced coffee with smooth Irish cream notes.', options: [] },
+  { id: 'cosmic-berry-latte', name: 'Cosmic Berry Latte', category: 'cold-beverages', price: 179, icon: 'shake', tint: 'berry', tags: ['Cold', 'Special'], description: 'Signature berry-infused iced latte.', options: [] },
+  { id: 'cold-coffee', name: 'Cold Coffee', category: 'cold-beverages', price: 89, icon: 'shake', tint: 'cocoa', tags: ['Cold'], description: 'Thick, frothy house cold coffee.', options: [optionGroups.coldCoffeeSize, optionGroups.chocoChips] },
+
+  // Special Refreshers & Water
+  { id: 'lemon-chill', name: 'Lemon Chill', category: 'refreshers', price: 129, icon: 'lemonade', tint: 'citrus', tags: ['Cold'], description: 'Crisp, zesty chilled lemon cooler.', options: [] },
+  { id: 'nutty-velvet', name: 'Nutty Velvet', category: 'refreshers', price: 139, icon: 'mocha', tint: 'bamboo', tags: ['Cold', 'Special'], description: 'Hazelnut special.', options: [] },
+  { id: 'tropical-escape', name: 'Tropical Escape', category: 'refreshers', price: 149, icon: 'mojito', tint: 'honey', tags: ['Cold', 'Special'], description: 'Pina colada refresher.', options: [] },
+  { id: 'peach-iced-tea', name: 'Peach Iced Tea', category: 'refreshers', price: 149, icon: 'lemonade', tint: 'peach', tags: ['Cold'], description: 'Lemon & peach iced tea.', options: [] },
+  { id: 'mineral-water', name: 'Mineral Water (1 litre)', category: 'refreshers', price: 30, icon: 'water', tint: 'cold', tags: ['Cold'], description: 'Chilled 1 litre bottled water.', options: [] },
+
+  // Mocktails
+  { id: 'classic-mint-mojito', name: 'Classic Mint Mojito', category: 'mocktails', price: 129, icon: 'mojito', tint: 'matcha', tags: ['Cold'], description: 'Fresh mint, lime & sparkling fizz.', options: [] },
+  { id: 'lemon-mojito', name: 'Lemon Mojito', category: 'mocktails', price: 129, icon: 'mojito', tint: 'citrus', tags: ['Cold'], description: 'Tangy lemon & crushed mint fizz.', options: [] },
+  { id: 'melon-bliss-mojito', name: 'Melon Bliss Mojito', category: 'mocktails', price: 129, icon: 'mojito', tint: 'peach', tags: ['Cold'], description: 'Watermelon refresher.', options: [] },
+  { id: 'peachy-sunset-mojito', name: 'Peachy Sunset Mojito', category: 'mocktails', price: 139, icon: 'mojito', tint: 'peach', tags: ['Cold'], description: 'Peach mojito.', options: [] },
+  { id: 'guava-fire-mojito', name: 'Guava Fire Mojito', category: 'mocktails', price: 139, icon: 'mojito', tint: 'berry', tags: ['Cold'], description: 'Chilli guava sparkle.', options: [] },
+  { id: 'mango-tango-mojito', name: 'Mango Tango Mojito', category: 'mocktails', price: 139, icon: 'mojito', tint: 'honey', tags: ['Cold'], description: 'Spicy mango fizz.', options: [] },
+  { id: 'ruby-rush-mojito', name: 'Ruby Rush Mojito', category: 'mocktails', price: 149, icon: 'mojito', tint: 'berry', tags: ['Cold'], description: 'Cranberry mocktail.', options: [] },
+  { id: 'passion-bloom-mojito', name: 'Passion Bloom Mojito', category: 'mocktails', price: 149, icon: 'mojito', tint: 'citrus', tags: ['Cold'], description: 'Passion fruit mojito.', options: [] },
+
+  // Shakes
+  { id: 'banana-shake', name: 'Banana Shake', category: 'shakes', price: 109, icon: 'shake', tint: 'honey', tags: ['Cold'], description: 'Creamy blended banana shake.', options: [] },
+  { id: 'strawberry-shake', name: 'Strawberry Shake', category: 'shakes', price: 119, icon: 'shake', tint: 'peach', tags: ['Cold'], description: 'Smooth strawberry milkshake.', options: [] },
+  { id: 'chocolate-shake', name: 'Chocolate Shake', category: 'shakes', price: 119, icon: 'shake', tint: 'cocoa', tags: ['Cold'], description: 'Classic rich chocolate shake.', options: [] },
+  { id: 'kitkat-shake', name: 'Kit-kat Shake', category: 'shakes', price: 119, icon: 'shake', tint: 'cocoa', tags: ['Cold'], description: 'Wafer crunch chocolate shake.', options: [] },
+  { id: 'oreo-shake', name: 'Oreo Shake', category: 'shakes', price: 129, icon: 'shake', tint: 'espresso', tags: ['Cold'], description: 'Blended Oreo cookie shake.', options: [] },
+  { id: 'saffron-almond-shake', name: 'Saffron Almond Shake', category: 'shakes', price: 149, icon: 'shake', tint: 'honey', tags: ['Cold', 'Special'], description: 'Rich kesar badam shake.', options: [] },
+
+  // Tea
+  { id: 'adrak-masala-chai', name: 'Adrak Masala Chai', category: 'tea', price: 30, icon: 'tea', tint: 'chai', tags: ['Hot'], description: 'Spiced ginger house chai.', options: [] },
+  { id: 'tandoori-kuhllad-chai', name: 'Tandoori Kuhllad Chai', category: 'tea', price: 40, icon: 'tea', tint: 'bamboo', tags: ['Hot'], description: 'Smoky earthen kulhad chai.', options: [] },
+  { id: 'special-tandoori-chai', name: 'Special Cup Of Tandoori Chai', category: 'tea', price: 50, icon: 'tea', tint: 'chai', tags: ['Hot', 'Special'], description: 'House special smoky tandoori chai.', options: [] },
+  { id: 'special-kesar-chai', name: 'Special Cup Of Kesar Chai', category: 'tea', price: 60, icon: 'tea', tint: 'honey', tags: ['Hot', 'Special'], description: 'Aromatic saffron-infused chai.', options: [] },
+
+  // Starters
+  { id: 'classic-fries', name: 'Classic Fries', category: 'starters', price: 89, icon: 'fries', tint: 'honey', tags: ['Hot'], description: 'Golden crisp salted fries.', options: [] },
+  { id: 'peri-peri-fries', name: 'Peri Peri Fries', category: 'starters', price: 119, icon: 'fries', tint: 'peach', tags: ['Hot'], description: 'Fries dusted with zesty peri peri.', options: [] },
+  { id: 'mexican-fries', name: 'Mexican Fries', category: 'starters', price: 139, icon: 'fries', tint: 'citrus', tags: ['Hot'], description: 'Loaded Mexican-spiced fries.', options: [] },
+
+  // Garlic Bread
+  { id: 'cheese-garlic-bread', name: 'Cheese Garlic Bread', category: 'garlic-bread', price: 119, icon: 'garlic', tint: 'bamboo', tags: ['Hot'], description: 'Toasted garlic bread with melted cheese.', options: [] },
+  { id: 'cheese-jalapeno-garlic-bread', name: 'Cheese & Jalapeno Garlic Bread', category: 'garlic-bread', price: 149, icon: 'garlic', tint: 'honey', tags: ['Hot'], description: 'Cheesy garlic bread topped with jalapenos.', options: [] },
+  { id: 'paneer-jalapeno-garlic-bread', name: 'Paneer & Jalapeno Stuffed Garlic Bread', category: 'garlic-bread', price: 179, icon: 'garlic', tint: 'chai', tags: ['Hot', 'Special'], description: 'Stuffed with spiced paneer, cheese & jalapenos.', options: [] },
+
+  // Special Menu
+  { id: 'cream-of-tomato-soup', name: 'Cream Of Tomato Soup', category: 'special-menu', price: 109, icon: 'soup', tint: 'peach', tags: ['Hot'], description: 'Warm velvety tomato soup.', options: [] },
+  { id: 'cheese-corn-balls', name: 'Cheese Corn Balls', category: 'special-menu', price: 129, icon: 'bowl', tint: 'honey', tags: ['Hot'], description: 'Crispy golden corn & cheese bites.', options: [] },
+  { id: 'crispy-paneer-wrap', name: 'Crispy Paneer Wrap', category: 'special-menu', price: 129, icon: 'wrap', tint: 'bamboo', tags: ['Hot'], description: 'Crunchy paneer rolled with fresh veggies.', options: [] },
+  { id: 'hummus-veggies-wrap', name: 'Hummus & Veggies Wrap', category: 'special-menu', price: 149, icon: 'wrap', tint: 'matcha', tags: ['Hot'], description: 'Creamy hummus & crisp seasonal greens.', options: [] },
+  { id: 'paneer-65', name: 'Paneer 65', category: 'special-menu', price: 149, icon: 'bowl', tint: 'peach', tags: ['Hot'], description: 'Spiced, crisp house-style paneer.', options: [] },
+  { id: 'pizza-sandwich', name: 'Pizza Sandwich', category: 'special-menu', price: 169, icon: 'sandwich', tint: 'citrus', tags: ['Hot'], description: 'Grilled sandwich loaded with pizza flavours.', options: [] },
+  { id: 'cheese-cigar-rolls', name: 'Cheese Cigar Rolls', category: 'special-menu', price: 199, icon: 'garlic', tint: 'honey', tags: ['Hot', 'Special'], description: 'Crisp golden rolls filled with molten cheese.', options: [] },
+
+  // Pizza
+  { id: 'margherita-pizza', name: 'Margherita Pizza', category: 'pizza', price: 279, icon: 'pizza', tint: 'peach', tags: ['Hot'], description: 'Classic tomato, mozzarella & basil.', options: [] },
+  { id: 'caprese-pizza', name: 'Caprese Pizza', category: 'pizza', price: 349, icon: 'pizza', tint: 'matcha', tags: ['Hot'], description: 'Fresh tomato, cheese & aromatic herbs.', options: [] },
+  { id: 'farm-feast-pizza', name: 'Farm Feast Pizza', category: 'pizza', price: 379, icon: 'pizza', tint: 'matcha', tags: ['Hot'], description: 'Loaded with garden-fresh vegetables.', options: [] },
+  { id: 'botanica-mexico-pizza', name: 'Botanica Mexico Pizza', category: 'pizza', price: 379, icon: 'pizza', tint: 'citrus', tags: ['Hot'], description: 'Zesty botanical Mexican-style toppings.', options: [] },
+  { id: 'pesto-exotica', name: 'Pesto Exotica', category: 'pizza', price: 389, icon: 'pizza', tint: 'matcha', tags: ['Hot'], description: 'Herb pesto base with exotic veggies.', options: [] },
+  { id: 'indian-butter-paneer-pizza', name: 'Indian Butter Paneer', category: 'pizza', price: 419, icon: 'pizza', tint: 'chai', tags: ['Hot'], description: 'Creamy makhani paneer on crisp crust.', options: [] },
+  { id: 'orto-pizza', name: 'Orto Pizza', category: 'pizza', price: 439, icon: 'pizza', tint: 'bamboo', tags: ['Hot'], description: 'Roasted orchard-style seasonal veggies.', options: [] },
+  { id: 'quattro-stagioni-pizza', name: 'Quattro Stagioni Pizza', category: 'pizza', price: 479, icon: 'pizza', tint: 'honey', tags: ['Hot'], description: 'Four-seasons artisanal topping medley.', options: [] },
+  { id: 'hawaiian-pizza', name: 'Hawaiian Pizza', category: 'pizza', price: 519, icon: 'pizza', tint: 'citrus', tags: ['Hot'], description: 'Sweet & savoury tropical classic.', options: [] },
+  { id: 'fungi-pizza', name: 'Fungi Pizza', category: 'pizza', price: 549, icon: 'pizza', tint: 'espresso', tags: ['Hot'], description: 'Savoury mushrooms & melted cheese.', options: [] },
+  { id: 'the-goat-pizza', name: 'The Goat Pizza', category: 'pizza', price: 599, icon: 'pizza', tint: 'bamboo', tags: ['Hot'], description: 'Rich signature artisan cheese pizza.', options: [] },
+  { id: '5-cheese-pizza', name: '5 Cheese Pizza', category: 'pizza', price: 649, icon: 'pizza', tint: 'honey', tags: ['Hot'], description: 'Indulgent five-cheese blend.', options: [] },
+  { id: 'eraya-special-garden-harvest', name: 'Eraya Special Garden Harvest Pizzeria', category: 'pizza', price: 699, icon: 'pizza', tint: 'matcha', tags: ['Hot', 'Special'], description: 'Our house signature garden harvest pizza.', options: [] },
+
+  // Sandwiches
+  { id: 'veg-grilled-sandwich', name: 'Veg Grilled Sandwich', category: 'sandwiches', price: 79, icon: 'sandwich', tint: 'matcha', tags: ['Hot'], description: 'Crisp grilled veggie sandwich.', options: [] },
+  { id: 'club-sandwich', name: 'Club Sandwich', category: 'sandwiches', price: 99, icon: 'sandwich', tint: 'bamboo', tags: ['Hot'], description: 'Layered toasted club classic.', options: [] },
+  { id: 'mushroom-sandwich', name: 'Mushroom Sandwich', category: 'sandwiches', price: 129, icon: 'sandwich', tint: 'espresso', tags: ['Hot'], description: 'Savoury seasoned mushroom filling.', options: [] },
+  { id: 'mexican-sandwich', name: 'Mexican Sandwich', category: 'sandwiches', price: 149, icon: 'sandwich', tint: 'citrus', tags: ['Hot'], description: 'Zesty Mexican-style grilled sandwich.', options: [] },
+  { id: 'paneer-tikka-sandwich', name: 'Paneer Tikka Sandwich', category: 'sandwiches', price: 179, icon: 'sandwich', tint: 'chai', tags: ['Hot'], description: 'Smoky grilled paneer tikka filling.', options: [] },
+
+  // Burgers
+  { id: 'classic-veg-burger', name: 'Classic Veg Burger', category: 'burgers', price: 79, icon: 'burger', tint: 'bamboo', tags: ['Hot'], description: 'Golden veg patty with crisp lettuce.', options: [] },
+  { id: 'crispy-paneer-burger', name: 'Crispy Paneer Burger', category: 'burgers', price: 119, icon: 'burger', tint: 'chai', tags: ['Hot'], description: 'Crunchy spiced paneer fillet burger.', options: [] },
+  { id: 'cheese-bomb-burger', name: 'Cheese Bomb Burger', category: 'burgers', price: 149, icon: 'burger', tint: 'honey', tags: ['Hot'], description: 'Bursting with warm melted cheese.', options: [] },
+  { id: 'fiery-burger', name: 'Fiery Burger', category: 'burgers', price: 159, icon: 'burger', tint: 'peach', tags: ['Hot'], description: 'Bold, spicy house-sauce burger.', options: [] },
+  { id: 'veg-shroom-burger', name: 'Veg Shroom Burger', category: 'burgers', price: 169, icon: 'burger', tint: 'espresso', tags: ['Hot'], description: 'Earthy mushroom & cheese veg burger.', options: [] },
+  { id: 'veg-chicha-bonita-burger', name: 'Veg Chicha Bonita Burger', category: 'burgers', price: 169, icon: 'burger', tint: 'matcha', tags: ['Hot', 'Special'], description: 'Signature loaded house veg burger.', options: [] },
 ];
 
 module.exports = { config, categories, items, optionGroups };
