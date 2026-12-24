@@ -357,7 +357,7 @@
             <div class="hc-pill">${icon('leaf', 14)} Dine-in</div>
           </div>
           <div class="hc-bottom">
-            <span>${icon('pin', 14)} ${esc(cfg.address)}</span>
+            <span>${icon('pin', 14)} ${esc(cfg.address)}${cfg.hours ? ` · ${esc(cfg.hours)}` : ''}</span>
             ${cfg.instagram ? `<a class="hc-ig" href="${esc(cfg.instagram)}" target="_blank" rel="noopener noreferrer">${icon('instagram', 14)} ${esc(cfg.instagramHandle || 'Instagram')}</a>` : ''}
           </div>
         </div>
@@ -903,7 +903,7 @@
         name: state.boot.config.cafeName,
         description: `Table ${state.table}`,
         order_id: session.razorpayOrderId,
-        theme: { color: '#4E6345' },
+        theme: { color: '#C26235' },
         handler: async (response) => {
           try {
             const { order } = await api('/api/payments/verify', {
