@@ -21,6 +21,7 @@
     qr: `<rect x="3" y="3" width="7" height="7" rx="1.5" ${s}/><rect x="14" y="3" width="7" height="7" rx="1.5" ${s}/><rect x="3" y="14" width="7" height="7" rx="1.5" ${s}/><path d="M14 14h3v3h-3zM19 14h2M14 19h2M18 18h3v3h-3z" ${s}/>`,
     pin: `<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" ${s}/><circle cx="12" cy="10" r="2.5" ${s}/>`,
     search: `<circle cx="10.5" cy="10.5" r="6.5" ${s}/><path d="m15.5 15.5 5 5" ${s}/>`,
+    filter: `<path d="M4 6h16M7 12h10M10 18h4" ${s}/>`,
     cart: `<path d="M5 8h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z" ${s}/><path d="M9 8V6a3 3 0 0 1 6 0v2" ${s}/>`,
     bell: `<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6ZM10 19a2 2 0 0 0 4 0" ${s}/>`,
     print: `<path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" ${s}/><rect x="7" y="14" width="10" height="7" rx="1.5" ${s}/><circle cx="17.5" cy="10.5" r=".8" fill="currentColor"/>`,

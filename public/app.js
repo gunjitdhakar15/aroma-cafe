@@ -23,6 +23,7 @@
     bells: [],
     category: 'all',
     filter: 'all',
+    maxPrice: null,
     search: '',
     openGroups: new Set(['hot-beverages-group']),
     closedSubs: new Set(),
@@ -371,6 +372,36 @@
         <div class="menu-controls">
           <div class="search-row">
             <label class="search-box"><span>${icon('search', 17)}</span><input id="dish-search" type="search" placeholder="Search coffee, mojitos, pizza, chai…" value="${esc(state.search)}" /></label>
+            <div class="filter-wrap" id="filter-wrap">
+              <button class="btn btn-ghost filter-btn" id="filter-btn" type="button" aria-expanded="false" aria-controls="filter-popover">
+                ${icon('filter', 16)} <span class="fb-label">Filter</span><span class="filter-badge hidden" id="filter-badge">0</span>
+              </button>
+              <div class="filter-popover hidden" id="filter-popover" role="dialog" aria-label="Menu filters">
+                <div class="fp-head">
+                  <strong>Filter menu</strong>
+                  <button class="fp-clear" id="filter-clear" type="button">Clear all</button>
+                </div>
+                <div>
+                  <div class="fp-section-label">Type</div>
+                  <div class="filter-group" id="filter-type-group">
+                    ${[['all', 'sparkle', 'All'], ['special', 'star', 'Special'], ['hot', 'flame', 'Hot'], ['cold', 'snow', 'Cold']].map(([id, ico, label]) => `
+                      <button class="filter-chip ${state.filter === id ? 'active' : ''}" data-filter="${id}" type="button">${icon(ico, 14)} ${label}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div>
+                  <div class="fp-section-label">Price</div>
+                  <div class="filter-group" id="filter-price-group">
+                    ${[[null, 'Any price'], [150, 'Under ₹150'], [250, 'Under ₹250'], [350, 'Under ₹350'], [450, 'Under ₹450']].map(([val, label]) => `
+                      <button class="filter-chip ${state.maxPrice === val ? 'active' : ''}" data-max-price="${val === null ? '' : val}" type="button">${icon('tag', 13)} ${label}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="fp-foot">
+                  <button class="btn btn-dark btn-sm" id="filter-done" type="button">Done</button>
+                </div>
+              </div>
+            </div>
             <button class="btn btn-ghost" id="open-cart-btn" type="button">${icon('cart', 16)} <b id="ctrl-cart-count">${cartCount()}</b></button>
           </div>
           <div class="category-rail" id="category-rail">
@@ -379,11 +410,6 @@
               <button class="cat-chip ${state.category === c.id ? 'active' : ''}" data-cat="${esc(c.id)}" type="button">
                 ${icon(c.icon, 19)}${esc(c.name)}
               </button>`).join('')}
-          </div>
-          <div class="filter-group" id="filter-group">
-            ${[['all', 'sparkle', 'All'], ['special', 'star', 'Special'], ['hot', 'flame', 'Hot'], ['cold', 'snow', 'Cold'], ['under150', 'tag', 'Under ₹150']].map(([id, ico, label]) => `
-              <button class="filter-chip ${state.filter === id ? 'active' : ''}" data-filter="${id}" type="button">${icon(ico, 14)} ${label}</button>
-            `).join('')}
           </div>
         </div>
 
@@ -448,18 +474,77 @@
       });
       renderMenuCards();
     });
-    $('#filter-group').addEventListener('click', (e) => {
+    $('#filter-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = $('#filter-popover');
+      const controls = pop.closest('.menu-controls');
+      const willOpen = pop.classList.contains('hidden');
+      pop.classList.toggle('hidden', !willOpen);
+      if (controls) controls.classList.toggle('filter-open', willOpen);
+      $('#filter-btn').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    $('#filter-done').addEventListener('click', closeFilterPopover);
+    $('#filter-clear').addEventListener('click', () => {
+      state.filter = 'all';
+      state.maxPrice = null;
+      syncFilterUI();
+      renderMenuCards();
+    });
+    $('#filter-type-group').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-filter]');
       if (!btn || state.filter === btn.dataset.filter) return;
       state.filter = btn.dataset.filter;
-      $('#filter-group').querySelectorAll('[data-filter]').forEach((el) => {
-        el.classList.toggle('active', el.dataset.filter === state.filter);
-      });
+      syncFilterUI();
       renderMenuCards();
     });
+    $('#filter-price-group').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-max-price]');
+      if (!btn) return;
+      const next = btn.dataset.maxPrice ? Number(btn.dataset.maxPrice) : null;
+      if (state.maxPrice === next) return;
+      state.maxPrice = next;
+      syncFilterUI();
+      renderMenuCards();
+    });
+    syncFilterUI();
     $('#open-cart-btn').addEventListener('click', openCartDrawer);
     renderMenuCards();
     renderCartBar();
+  }
+
+  function closeFilterPopover() {
+    const pop = $('#filter-popover');
+    const btn = $('#filter-btn');
+    const controls = pop && pop.closest('.menu-controls');
+    if (pop) pop.classList.add('hidden');
+    if (controls) controls.classList.remove('filter-open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function syncFilterUI() {
+    const typeGroup = $('#filter-type-group');
+    if (typeGroup) {
+      typeGroup.querySelectorAll('[data-filter]').forEach((el) => {
+        el.classList.toggle('active', el.dataset.filter === state.filter);
+      });
+    }
+    const priceGroup = $('#filter-price-group');
+    if (priceGroup) {
+      priceGroup.querySelectorAll('[data-max-price]').forEach((el) => {
+        const val = el.dataset.maxPrice ? Number(el.dataset.maxPrice) : null;
+        el.classList.toggle('active', val === state.maxPrice);
+      });
+    }
+    const activeCount = (state.filter !== 'all' ? 1 : 0) + (state.maxPrice !== null ? 1 : 0);
+    const btn = $('#filter-btn');
+    if (btn) btn.classList.toggle('has-active', activeCount > 0);
+    const badge = $('#filter-badge');
+    if (badge) {
+      badge.textContent = String(activeCount);
+      badge.classList.toggle('hidden', activeCount === 0);
+    }
+    const clear = $('#filter-clear');
+    if (clear) clear.disabled = activeCount === 0;
   }
 
   function filteredItems() {
@@ -469,7 +554,7 @@
       if (state.filter === 'special' && !item.tags.some((t) => /special|bestseller/i.test(t))) return false;
       if (state.filter === 'hot' && !item.tags.some((t) => /hot/i.test(t))) return false;
       if (state.filter === 'cold' && !item.tags.some((t) => /cold|iced/i.test(t))) return false;
-      if (state.filter === 'under150' && item.price >= 150) return false;
+      if (state.maxPrice !== null && item.price >= state.maxPrice) return false;
       if (q && !`${item.name} ${item.description} ${item.tags.join(' ')}`.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -477,7 +562,7 @@
 
   function filteredAskItems() {
     const ask = (state.boot.config && state.boot.config.askAtCounter) || [];
-    if (!ask.length || state.filter !== 'all') return [];
+    if (!ask.length || state.filter !== 'all' || state.maxPrice !== null) return [];
     const q = state.search.trim().toLowerCase();
     return ask.filter((item) => {
       if (state.category !== 'all' && item.category !== state.category) return false;
@@ -590,7 +675,7 @@
     const askList = filteredAskItems();
     const totalShown = list.length + askList.length;
     const cat = state.boot.categories.find((c) => c.id === state.category);
-    const filtering = state.category !== 'all' || state.filter !== 'all' || state.search.trim().length > 0;
+    const filtering = state.category !== 'all' || state.filter !== 'all' || state.maxPrice !== null || state.search.trim().length > 0;
     $('#section-title').innerHTML = cat ? `${icon(cat.icon, 21)} ${esc(cat.name)}` : `${icon('bamboo', 21)} Menu`;
     $('#section-count').textContent = `${totalShown} item${totalShown === 1 ? '' : 's'}`;
     const ctrlCount = $('#ctrl-cart-count');
@@ -1644,6 +1729,7 @@
 
   // ---------- Global click delegation ----------
   document.addEventListener('click', (e) => {
+    if (!e.target.closest('#filter-wrap')) closeFilterPopover();
     const link = e.target.closest('[data-link]');
     if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
       e.preventDefault();
@@ -1663,7 +1749,7 @@
   });
 
   window.addEventListener('popstate', route);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); closeDrawer(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); closeDrawer(); closeFilterPopover(); } });
 
   // Fallback polling when SSE is unavailable
   setInterval(() => {
