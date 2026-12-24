@@ -342,26 +342,28 @@
   function renderMenu() {
     const cfg = state.boot.config;
     $('#view').innerHTML = `
-      <section class="hero container">
-        <div class="hero-copy">
-          <span class="eyebrow">${icon('bamboo', 14)} ${esc(cfg.cafeName)}${cfg.cafeSubtitle ? ` ${esc(cfg.cafeSubtitle)}` : ''} · ${esc(cfg.address)}</span>
-          <h1>Brewed slow, <em>served calmly</em> at your table.</h1>
-          <p>Order coffee, mocktails, wood-fired bites & chai right from your seat. We'll call your token when it's ready.</p>
-        </div>
-        <div class="hero-card">
-          <div class="hc-top">
-            <div>
-              <div class="hc-label">Table</div>
-              <div class="hc-table">${esc(state.table)}</div>
+      <div class="hero-band">
+        <section class="hero container">
+          <div class="hero-copy">
+            <span class="eyebrow">${icon('bamboo', 14)} ${esc(cfg.cafeName)}${cfg.cafeSubtitle ? ` ${esc(cfg.cafeSubtitle)}` : ''} · ${esc(cfg.address)}</span>
+            <h1>Brewed slow, <em>served calmly</em> at your table.</h1>
+            <p>Order coffee, mocktails, wood-fired bites & chai right from your seat. We'll call your token when it's ready.</p>
+          </div>
+          <div class="hero-card">
+            <div class="hc-top">
+              <div>
+                <div class="hc-label">Table</div>
+                <div class="hc-table">${esc(state.table)}</div>
+              </div>
+              <div class="hc-pill">${icon('leaf', 14)} Dine-in</div>
             </div>
-            <div class="hc-pill">${icon('leaf', 14)} Dine-in</div>
+            <div class="hc-bottom">
+              <span>${icon('pin', 14)} ${esc(cfg.address)}${cfg.hours ? ` · ${esc(cfg.hours)}` : ''}</span>
+              ${cfg.instagram ? `<a class="hc-ig" href="${esc(cfg.instagram)}" target="_blank" rel="noopener noreferrer">${icon('instagram', 14)} ${esc(cfg.instagramHandle || 'Instagram')}</a>` : ''}
+            </div>
           </div>
-          <div class="hc-bottom">
-            <span>${icon('pin', 14)} ${esc(cfg.address)}${cfg.hours ? ` · ${esc(cfg.hours)}` : ''}</span>
-            ${cfg.instagram ? `<a class="hc-ig" href="${esc(cfg.instagram)}" target="_blank" rel="noopener noreferrer">${icon('instagram', 14)} ${esc(cfg.instagramHandle || 'Instagram')}</a>` : ''}
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section class="container">
         <div class="menu-controls">
