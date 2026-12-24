@@ -344,15 +344,42 @@
     bindLoginForm(redirectTo);
   }
 
-  // ---------- Featured Spotlight helpers ----------
-  function featuredItems() {
-    return (state.boot && state.boot.items || []).filter((i) => i.featured && i.image);
+  // ---------- Featured / Category-based Spotlight helpers ----------
+  let spotlightSwapTimer = null;
+
+  function spotlightItems() {
+    if (!state.boot) return [];
+    const allItems = state.boot.items || [];
+    if (state.category === 'all') {
+      return allItems.filter((i) => i.featured && i.image);
+    }
+    const catItems = allItems
+      .filter((i) => i.category === state.category)
+      .slice()
+      .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || (b.image ? 1 : 0) - (a.image ? 1 : 0));
+    if (catItems.length) return catItems;
+    const askItems = ((state.boot.config && state.boot.config.askAtCounter) || [])
+      .filter((i) => i.category === state.category)
+      .map((i) => ({ ...i, _ask: true, tags: ['Pasta'] }));
+    return askItems;
+  }
+
+  function spotlightKickerText() {
+    if (state.category === 'all') return "Chef's Spotlight";
+    const name = categoryNameFor(state.category);
+    return name ? `${name} Spotlight` : "Chef's Spotlight";
   }
 
   function shortSpotlightName(item) {
     if (item.id === 'eraya-special-garden-harvest') return 'Garden Harvest';
     if (item.id === 'special-kesar-chai') return 'Kesar Chai';
-    return item.name;
+    return item.name
+      .replace(/\s+Pizza$/i, '')
+      .replace(/\s+Mojito$/i, '')
+      .replace(/\s+Sandwich$/i, '')
+      .replace(/\s+Burger$/i, '')
+      .replace(/\s+Pasta$/i, '')
+      .replace(/^Special Cup Of\s+/i, '');
   }
 
   function spotlightArcDotX(idx, total) {
@@ -361,7 +388,7 @@
   }
 
   function spotlightArcDotY(idx, total) {
-    if (total <= 1) return 10;
+    if (total <= 1) return 18;
     const t = idx / (total - 1);
     return (1 - t) * (1 - t) * 40 + 2 * (1 - t) * t * -4 + t * t * 40;
   }
@@ -371,32 +398,95 @@
     return c ? c.name : '';
   }
 
+  function spotlightMediaHtml(item) {
+    return item.image
+      ? `<img class="sp-photo" src="${esc(item.image)}" alt="${esc(item.name)}" />`
+      : `<div class="sp-icon-ring tint-${esc(item.tint || 'bamboo')}">${icon(item.icon, 92)}</div>`;
+  }
+
   function spotlightTagsHtml(item) {
     const cat = categoryNameFor(item.category);
-    const hotCold = item.tags.find((t) => /hot|cold/i.test(t));
+    if (item._ask) {
+      return `
+        <span class="sp-tag accent">${icon('leaf', 12)} Order at counter</span>
+        ${cat ? `<span class="sp-tag">${esc(cat)}</span>` : ''}`;
+    }
+    const special = (item.tags || []).some((t) => /special|bestseller/i.test(t));
+    const hotCold = (item.tags || []).find((t) => /hot|cold/i.test(t));
     return `
-      <span class="sp-tag accent">${icon('star', 12)} Signature</span>
+      ${special ? `<span class="sp-tag accent">${icon('star', 12)} Signature</span>` : ''}
       ${hotCold ? `<span class="sp-tag">${icon(/cold/i.test(hotCold) ? 'snow' : 'flame', 12)} ${esc(hotCold)}</span>` : ''}
       ${cat ? `<span class="sp-tag">${esc(cat)}</span>` : ''}`;
   }
 
+  function applySpotlightContent(item, list) {
+    const hasOpts = !item._ask && (item.options || []).length > 0;
+    const dot = $('#sp-arc-dot');
+    if (dot) {
+      const dx = spotlightArcDotX(state.spotlightIndex, list.length);
+      const dy = spotlightArcDotY(state.spotlightIndex, list.length);
+      dot.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    }
+    const counter = $('#sp-counter');
+    if (counter) counter.textContent = `${state.spotlightIndex + 1} / ${list.length}`;
+    const kicker = $('#sp-kicker-text');
+    if (kicker) kicker.textContent = spotlightKickerText();
+    const tags = $('#sp-tags');
+    if (tags) tags.innerHTML = spotlightTagsHtml(item);
+    const title = $('#sp-title');
+    if (title) title.textContent = item.name;
+    const desc = $('#sp-desc');
+    if (desc) desc.textContent = item.description;
+    const price = $('#sp-price');
+    if (price) price.textContent = item._ask ? 'Ask price' : money(item.price);
+    const hint = $('#sp-price-hint');
+    if (hint) hint.textContent = item._ask ? 'Ask our staff at the counter' : (hasOpts ? 'Customizable sizes & add-ons' : 'Ready to order');
+
+    const addBtn = $('#sp-add');
+    if (addBtn) {
+      addBtn.dataset.spAdd = item._ask ? '' : item.id;
+      addBtn.dataset.spAsk = item._ask ? item.name : '';
+      addBtn.innerHTML = item._ask
+        ? `${icon('bell', 16)} Ask staff`
+        : `${icon('plus', 16)} ${hasOpts ? 'Choose & Add' : 'Add to order'}`;
+    }
+    const openBtn = $('#sp-open');
+    if (openBtn) {
+      openBtn.classList.toggle('hidden', Boolean(item._ask));
+      if (!item._ask) {
+        openBtn.dataset.spOpen = item.id;
+        openBtn.textContent = hasOpts ? 'Customize' : 'View details';
+      }
+    }
+    const card = $('#spotlight-card');
+    if (card) {
+      card.querySelectorAll('[data-sp-idx]').forEach((b) => {
+        const active = Number(b.dataset.spIdx) === state.spotlightIndex;
+        b.classList.toggle('active', active);
+        if (active) b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      });
+    }
+  }
+
   function renderSpotlightSection() {
-    const list = featuredItems();
+    const list = spotlightItems();
     if (!list.length) return '';
     if (state.spotlightIndex >= list.length) state.spotlightIndex = 0;
     const item = list[state.spotlightIndex];
     const dotX = spotlightArcDotX(state.spotlightIndex, list.length);
     const dotY = spotlightArcDotY(state.spotlightIndex, list.length);
-    const hasOpts = (item.options || []).length > 0;
+    const hasOpts = !item._ask && (item.options || []).length > 0;
     return `
       <section class="container spotlight-wrap">
         <div class="spotlight-card" id="spotlight-card">
           <svg class="sp-arc" viewBox="0 0 600 48" fill="none" aria-hidden="true">
             <path d="M 80 40 Q 300 -4 520 40" stroke="rgba(231,195,141,0.34)" stroke-width="1.5" stroke-dasharray="4 5"/>
-            <circle id="sp-arc-dot" cx="${dotX.toFixed(1)}" cy="${dotY.toFixed(1)}" r="5" fill="#F2CC92"/>
+            <g id="sp-arc-dot" class="sp-arc-dot" style="transform: translate(${dotX.toFixed(1)}px, ${dotY.toFixed(1)}px)">
+              <circle cx="0" cy="0" r="5" fill="#F2CC92"/>
+            </g>
           </svg>
           <div class="sp-top">
-            <span class="sp-kicker">${icon('sparkle', 13)} Chef's Spotlight</span>
+            <span class="sp-kicker">${icon('sparkle', 13)} <span id="sp-kicker-text">${esc(spotlightKickerText())}</span></span>
             <div class="sp-controls">
               <span class="sp-counter" id="sp-counter">${state.spotlightIndex + 1} / ${list.length}</span>
               <button class="sp-nav-btn prev" id="sp-prev" type="button" aria-label="Previous dish">${icon('arrow', 14)}</button>
@@ -404,22 +494,22 @@
             </div>
           </div>
           <div class="sp-body">
-            <div class="sp-info">
+            <div class="sp-info" id="sp-info">
               <div class="sp-tags" id="sp-tags">${spotlightTagsHtml(item)}</div>
               <h2 class="sp-title" id="sp-title">${esc(item.name)}</h2>
               <p class="sp-desc" id="sp-desc">${esc(item.description)}</p>
               <div class="sp-price-row">
-                <span class="sp-price" id="sp-price">${money(item.price)}</span>
-                <span class="sp-price-hint" id="sp-price-hint">${hasOpts ? 'Customizable sizes & add-ons' : 'Ready to order'}</span>
+                <span class="sp-price" id="sp-price">${item._ask ? 'Ask price' : money(item.price)}</span>
+                <span class="sp-price-hint" id="sp-price-hint">${item._ask ? 'Ask our staff at the counter' : (hasOpts ? 'Customizable sizes & add-ons' : 'Ready to order')}</span>
               </div>
               <div class="sp-actions">
-                <button class="btn btn-primary" id="sp-add" type="button" data-sp-add="${esc(item.id)}">${icon('plus', 16)} ${hasOpts ? 'Choose & Add' : 'Add to order'}</button>
-                <button class="btn sp-ghost-btn" id="sp-open" type="button" data-sp-open="${esc(item.id)}">${hasOpts ? 'Customize' : 'View details'}</button>
+                <button class="btn btn-primary" id="sp-add" type="button" data-sp-add="${item._ask ? '' : esc(item.id)}" data-sp-ask="${item._ask ? esc(item.name) : ''}">${item._ask ? `${icon('bell', 16)} Ask staff` : `${icon('plus', 16)} ${hasOpts ? 'Choose & Add' : 'Add to order'}`}</button>
+                <button class="btn sp-ghost-btn ${item._ask ? 'hidden' : ''}" id="sp-open" type="button" data-sp-open="${item._ask ? '' : esc(item.id)}">${hasOpts ? 'Customize' : 'View details'}</button>
               </div>
             </div>
             <div class="sp-visual">
-              <div class="sp-plate">
-                <img class="sp-photo" id="sp-photo" src="${esc(item.image)}" alt="${esc(item.name)}" />
+              <div class="sp-plate" id="sp-plate">
+                <div class="sp-media-slot" id="sp-media-slot">${spotlightMediaHtml(item)}</div>
               </div>
             </div>
           </div>
@@ -430,69 +520,73 @@
       </section>`;
   }
 
-  function updateSpotlight(nextIdx) {
-    const list = featuredItems();
+  function updateSpotlight(nextIdx, explicitDir = null) {
+    const list = spotlightItems();
     const card = $('#spotlight-card');
     if (!list.length || !card) return;
-    state.spotlightIndex = (nextIdx + list.length) % list.length;
-    const item = list[state.spotlightIndex];
-    const hasOpts = (item.options || []).length > 0;
+    const prevIdx = state.spotlightIndex;
+    const targetIdx = (nextIdx + list.length) % list.length;
+    const dir = explicitDir !== null ? explicitDir : (targetIdx >= prevIdx ? 1 : -1);
+    state.spotlightIndex = targetIdx;
+    const item = list[targetIdx];
 
-    const photo = $('#sp-photo');
-    if (photo) {
-      photo.classList.add('swapping');
-      setTimeout(() => {
-        photo.src = item.image;
-        photo.alt = item.name;
-        photo.classList.remove('swapping');
-      }, 110);
-    }
+    if (spotlightSwapTimer) clearTimeout(spotlightSwapTimer);
+    const slot = $('#sp-media-slot');
+    const plate = $('#sp-plate');
+    const info = $('#sp-info');
 
-    const dot = $('#sp-arc-dot');
-    if (dot) {
-      dot.setAttribute('cx', spotlightArcDotX(state.spotlightIndex, list.length).toFixed(1));
-      dot.setAttribute('cy', spotlightArcDotY(state.spotlightIndex, list.length).toFixed(1));
+    if (plate) {
+      plate.classList.remove('glow-pulse');
+      void plate.offsetWidth;
+      plate.classList.add('glow-pulse');
     }
-    const counter = $('#sp-counter');
-    if (counter) counter.textContent = `${state.spotlightIndex + 1} / ${list.length}`;
-    const tags = $('#sp-tags');
-    if (tags) tags.innerHTML = spotlightTagsHtml(item);
-    const title = $('#sp-title');
-    if (title) title.textContent = item.name;
-    const desc = $('#sp-desc');
-    if (desc) desc.textContent = item.description;
-    const price = $('#sp-price');
-    if (price) price.textContent = money(item.price);
-    const hint = $('#sp-price-hint');
-    if (hint) hint.textContent = hasOpts ? 'Customizable sizes & add-ons' : 'Ready to order';
+    if (slot) {
+      slot.classList.remove('exit-next', 'exit-prev', 'enter-next', 'enter-prev');
+      void slot.offsetWidth;
+      slot.classList.add(dir >= 0 ? 'exit-next' : 'exit-prev');
+      spotlightSwapTimer = setTimeout(() => {
+        slot.innerHTML = spotlightMediaHtml(item);
+        slot.classList.remove('exit-next', 'exit-prev');
+        void slot.offsetWidth;
+        slot.classList.add(dir >= 0 ? 'enter-next' : 'enter-prev');
+      }, 150);
+    }
+    if (info) {
+      info.classList.remove('sp-text-in');
+      void info.offsetWidth;
+      info.classList.add('sp-text-in');
+    }
+    applySpotlightContent(item, list);
+  }
 
-    const addBtn = $('#sp-add');
-    if (addBtn) {
-      addBtn.dataset.spAdd = item.id;
-      addBtn.innerHTML = `${icon('plus', 16)} ${hasOpts ? 'Choose & Add' : 'Add to order'}`;
-    }
-    const openBtn = $('#sp-open');
-    if (openBtn) {
-      openBtn.dataset.spOpen = item.id;
-      openBtn.textContent = hasOpts ? 'Customize' : 'View details';
-    }
-    card.querySelectorAll('[data-sp-idx]').forEach((b) => {
-      b.classList.toggle('active', Number(b.dataset.spIdx) === state.spotlightIndex);
-    });
+  function syncSpotlightForCategory() {
+    const list = spotlightItems();
+    const card = $('#spotlight-card');
+    const pills = $('#sp-pills');
+    if (!list.length || !card || !pills) return;
+    state.spotlightIndex = 0;
+    pills.innerHTML = list.map((it, idx) => `<button class="sp-pill ${idx === 0 ? 'active' : ''}" type="button" data-sp-idx="${idx}">${esc(shortSpotlightName(it))}</button>`).join('');
+    updateSpotlight(0, 1);
   }
 
   function bindSpotlight() {
     const card = $('#spotlight-card');
     if (!card) return;
-    $('#sp-prev').addEventListener('click', () => updateSpotlight(state.spotlightIndex - 1));
-    $('#sp-next').addEventListener('click', () => updateSpotlight(state.spotlightIndex + 1));
-    $('#sp-add').addEventListener('click', (e) => quickChange(e.currentTarget.dataset.spAdd, 1));
-    $('#sp-open').addEventListener('click', (e) => openItemModal(e.currentTarget.dataset.spOpen));
+    $('#sp-prev').addEventListener('click', () => updateSpotlight(state.spotlightIndex - 1, -1));
+    $('#sp-next').addEventListener('click', () => updateSpotlight(state.spotlightIndex + 1, 1));
+    $('#sp-add').addEventListener('click', (e) => {
+      const askName = e.currentTarget.dataset.spAsk;
+      if (askName) return toast(`Ask our staff for ${askName} price`);
+      quickChange(e.currentTarget.dataset.spAdd, 1);
+    });
+    $('#sp-open').addEventListener('click', (e) => {
+      if (e.currentTarget.dataset.spOpen) openItemModal(e.currentTarget.dataset.spOpen);
+    });
     $('#sp-pills').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-sp-idx]');
       if (!btn) return;
       const idx = Number(btn.dataset.spIdx);
-      if (idx !== state.spotlightIndex) updateSpotlight(idx);
+      if (idx !== state.spotlightIndex) updateSpotlight(idx, idx > state.spotlightIndex ? 1 : -1);
     });
     let touchStartX = null;
     card.addEventListener('touchstart', (e) => {
@@ -502,7 +596,7 @@
       if (touchStartX === null || !e.changedTouches.length) return;
       const dx = e.changedTouches[0].clientX - touchStartX;
       touchStartX = null;
-      if (Math.abs(dx) > 48) updateSpotlight(state.spotlightIndex + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > 48) updateSpotlight(state.spotlightIndex + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
     }, { passive: true });
   }
 
@@ -513,9 +607,9 @@
       <div class="hero-band">
         <section class="hero container">
           <div class="hero-copy">
-            <span class="eyebrow">${icon('bamboo', 14)} ${esc(cfg.cafeName)}${cfg.cafeSubtitle ? ` ${esc(cfg.cafeSubtitle)}` : ''} · ${esc(cfg.address)}</span>
-            <h1>Brewed slow, <em>served calmly</em> at your table.</h1>
-            <p>Order coffee, mocktails, wood-fired bites & chai right from your seat. We'll call your token when it's ready.</p>
+            <span class="eyebrow">${icon('bamboo', 14)} ${esc(cfg.cafeName)}${cfg.cafeSubtitle ? ` ${esc(cfg.cafeSubtitle)}` : ''} · Jaipur</span>
+            <h1>Brewed slow, <em>served calmly.</em></h1>
+            <p>Order from your table — we'll call your token.</p>
           </div>
           <div class="hero-card">
             <div class="hc-top">
@@ -639,6 +733,7 @@
       $('#category-rail').querySelectorAll('[data-cat]').forEach((el) => {
         el.classList.toggle('active', el.dataset.cat === state.category);
       });
+      syncSpotlightForCategory();
       renderMenuCards();
     });
     $('#filter-btn').addEventListener('click', (e) => {
