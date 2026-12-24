@@ -24,6 +24,8 @@
     category: 'all',
     filter: 'all',
     search: '',
+    openGroups: new Set(['hot-beverages-group']),
+    closedSubs: new Set(),
     boardTab: 'active',
     modalItem: null,
     modalSelections: {},
@@ -387,14 +389,55 @@
 
         <div class="section-head">
           <h2 id="section-title">${icon('menu', 20)} Menu</h2>
-          <small id="section-count"></small>
+          <div class="section-head-meta">
+            <small id="section-count"></small>
+            <button class="toggle-all-btn" id="toggle-all-groups" type="button">Expand all</button>
+          </div>
         </div>
-        <div class="menu-grid" id="menu-grid"></div>
+        <div class="menu-accordion-list" id="menu-grid"></div>
       </section>`;
 
     $('#dish-search').addEventListener('input', (e) => {
       state.search = e.target.value;
       renderMenuCards();
+    });
+    $('#toggle-all-groups').addEventListener('click', () => {
+      const groups = [...$('#menu-grid').querySelectorAll('.menu-group')];
+      if (!groups.length) return;
+      const allOpen = groups.every((g) => g.classList.contains('open'));
+      groups.forEach((g) => {
+        const gid = g.dataset.groupId;
+        if (allOpen) state.openGroups.delete(gid);
+        else state.openGroups.add(gid);
+        g.classList.toggle('open', !allOpen);
+        const btn = g.querySelector('.menu-group-head');
+        if (btn) btn.setAttribute('aria-expanded', !allOpen ? 'true' : 'false');
+      });
+      syncToggleAllLabel();
+    });
+    $('#menu-grid').addEventListener('click', (e) => {
+      const subHead = e.target.closest('[data-sub-toggle]');
+      if (subHead) {
+        const subEl = subHead.closest('.menu-sub');
+        const subId = subHead.dataset.subToggle;
+        const willOpen = !subEl.classList.contains('open');
+        subEl.classList.toggle('open', willOpen);
+        subHead.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (willOpen) state.closedSubs.delete(subId);
+        else state.closedSubs.add(subId);
+        return;
+      }
+      const groupHead = e.target.closest('[data-group-toggle]');
+      if (groupHead) {
+        const groupEl = groupHead.closest('.menu-group');
+        const gid = groupHead.dataset.groupToggle;
+        const willOpen = !groupEl.classList.contains('open');
+        groupEl.classList.toggle('open', willOpen);
+        groupHead.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (willOpen) state.openGroups.add(gid);
+        else state.openGroups.delete(gid);
+        syncToggleAllLabel();
+      }
     });
     $('#category-rail').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-cat]');
@@ -476,47 +519,41 @@
     });
   }
 
-  function renderMenuCards() {
-    const grid = $('#menu-grid');
-    if (!grid) return;
-    const list = filteredItems();
-    const askList = filteredAskItems();
-    const totalShown = list.length + askList.length;
-    const cat = state.boot.categories.find((c) => c.id === state.category);
-    $('#section-title').innerHTML = cat ? `${icon(cat.icon, 21)} ${esc(cat.name)}` : `${icon('bamboo', 21)} Menu`;
-    $('#section-count').textContent = `${totalShown} item${totalShown === 1 ? '' : 's'}`;
-    const ctrlCount = $('#ctrl-cart-count');
-    if (ctrlCount) ctrlCount.textContent = cartCount();
+  const MENU_GROUPS = [
+    { id: 'hot-beverages-group', name: 'Hot Beverages', icon: 'coffee', cats: ['hot-beverages', 'tea'] },
+    { id: 'cold-beverages-group', name: 'Cold Beverages', icon: 'cold', cats: ['cold-beverages', 'refreshers', 'mocktails', 'shakes'] },
+    { id: 'starters-group', name: 'Starters & Garlic Bread', icon: 'fries', cats: ['starters', 'garlic-bread'] },
+    { id: 'special-group', name: 'Special Menu', icon: 'sparkle', cats: ['special-menu'] },
+    { id: 'pizza-group', name: 'Pizza', icon: 'pizza', cats: ['pizza'] },
+    { id: 'sandwiches-burgers-group', name: 'Sandwiches & Burgers', icon: 'burger', cats: ['sandwiches', 'burgers'] },
+    { id: 'pasta-group', name: 'Pasta', icon: 'pasta', cats: ['pasta'] },
+  ];
 
-    if (!totalShown) {
-      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="big">${icon('empty', 48)}</div><h3>No items found</h3></div>`;
-      return;
-    }
-
-    const pricedHtml = list.map((item) => {
-      const inCart = itemCartQty(item.id);
-      const special = item.tags.some((t) => /special|bestseller/i.test(t));
-      return `
-        <article class="dish-card" data-item="${esc(item.id)}">
-          <div class="dish-visual tint-${esc(item.tint)}">
-            ${special ? `<span class="badge">${icon('star', 12)} Special</span>` : ''}
-            ${icon(item.icon, 68)}
+  function dishCardHtml(item) {
+    const inCart = itemCartQty(item.id);
+    const special = item.tags.some((t) => /special|bestseller/i.test(t));
+    return `
+      <article class="dish-card" data-item="${esc(item.id)}">
+        <div class="dish-visual tint-${esc(item.tint)}">
+          ${special ? `<span class="badge">${icon('star', 12)} Special</span>` : ''}
+          ${icon(item.icon, 68)}
+        </div>
+        <div class="dish-body">
+          <div class="dish-title-row">
+            <h3 class="dish-name">${esc(item.name)}</h3>
+            <span class="dish-price">${money(item.price)}</span>
           </div>
-          <div class="dish-body">
-            <div class="dish-title-row">
-              <h3 class="dish-name">${esc(item.name)}</h3>
-              <span class="dish-price">${money(item.price)}</span>
-            </div>
-            <p class="dish-desc">${esc(item.description)}</p>
-            <div class="dish-foot">
-              <div class="tags">${item.tags.filter((t) => !/special|bestseller/i.test(t)).slice(0, 2).map((t) => `<span class="tag ${esc(t.toLowerCase())}">${esc(t)}</span>`).join('')}</div>
-              <div class="dish-action" style="flex:0 0 auto;display:flex">${dishActionHtml(item, inCart)}</div>
-            </div>
+          <p class="dish-desc">${esc(item.description)}</p>
+          <div class="dish-foot">
+            <div class="tags">${item.tags.filter((t) => !/special|bestseller/i.test(t)).slice(0, 2).map((t) => `<span class="tag ${esc(t.toLowerCase())}">${esc(t)}</span>`).join('')}</div>
+            <div class="dish-action" style="flex:0 0 auto;display:flex">${dishActionHtml(item, inCart)}</div>
           </div>
-        </article>`;
-    }).join('');
+        </div>
+      </article>`;
+  }
 
-    const askHtml = askList.map((item) => `
+  function askCardHtml(item) {
+    return `
       <article class="dish-card ask-only" data-ask="${esc(item.name)}">
         <div class="dish-visual tint-${esc(item.tint)}">
           <span class="badge">${icon('leaf', 12)} Pasta</span>
@@ -533,9 +570,105 @@
             <span class="ask-pill">Ask staff</span>
           </div>
         </div>
-      </article>`).join('');
+      </article>`;
+  }
 
-    grid.innerHTML = pricedHtml + askHtml;
+  function syncToggleAllLabel() {
+    const btn = $('#toggle-all-groups');
+    if (!btn) return;
+    const groups = [...document.querySelectorAll('#menu-grid .menu-group')];
+    if (groups.length <= 1) { btn.classList.add('hidden'); return; }
+    btn.classList.remove('hidden');
+    const allOpen = groups.every((g) => g.classList.contains('open'));
+    btn.textContent = allOpen ? 'Collapse all' : 'Expand all';
+  }
+
+  function renderMenuCards() {
+    const grid = $('#menu-grid');
+    if (!grid) return;
+    const list = filteredItems();
+    const askList = filteredAskItems();
+    const totalShown = list.length + askList.length;
+    const cat = state.boot.categories.find((c) => c.id === state.category);
+    const filtering = state.category !== 'all' || state.filter !== 'all' || state.search.trim().length > 0;
+    $('#section-title').innerHTML = cat ? `${icon(cat.icon, 21)} ${esc(cat.name)}` : `${icon('bamboo', 21)} Menu`;
+    $('#section-count').textContent = `${totalShown} item${totalShown === 1 ? '' : 's'}`;
+    const ctrlCount = $('#ctrl-cart-count');
+    if (ctrlCount) ctrlCount.textContent = cartCount();
+
+    if (!totalShown) {
+      grid.innerHTML = `<div class="empty-state"><div class="big">${icon('empty', 48)}</div><h3>No items found</h3></div>`;
+      syncToggleAllLabel();
+      return;
+    }
+
+    const catMap = new Map(state.boot.categories.map((c) => [c.id, c]));
+    const byCat = new Map();
+    for (const item of list) {
+      if (!byCat.has(item.category)) byCat.set(item.category, []);
+      byCat.get(item.category).push({ kind: 'priced', item });
+    }
+    for (const item of askList) {
+      if (!byCat.has(item.category)) byCat.set(item.category, []);
+      byCat.get(item.category).push({ kind: 'ask', item });
+    }
+
+    const sections = [];
+    for (const group of MENU_GROUPS) {
+      const subSections = group.cats
+        .map((cid) => ({ cat: catMap.get(cid), entries: byCat.get(cid) || [] }))
+        .filter((s) => s.entries.length > 0);
+      if (!subSections.length) continue;
+      const count = subSections.reduce((n, s) => n + s.entries.length, 0);
+      const isOpen = filtering || state.openGroups.has(group.id);
+      const subSummary = subSections.length > 1 ? subSections.map((s) => s.cat ? s.cat.name : '').filter(Boolean).join(' · ') : '';
+
+      const innerHtml = subSections.length > 1
+        ? subSections.map((s) => {
+            const subId = s.cat ? s.cat.id : '';
+            const subOpen = filtering || !state.closedSubs.has(subId);
+            return `
+              <div class="menu-sub ${subOpen ? 'open' : ''}">
+                <button class="menu-sub-head" type="button" data-sub-toggle="${esc(subId)}" aria-expanded="${subOpen ? 'true' : 'false'}">
+                  <span class="ms-left">${s.cat ? icon(s.cat.icon, 16) : ''}${esc(s.cat ? s.cat.name : '')}</span>
+                  <span class="ms-right"><span>${s.entries.length}</span><span class="ms-chev">${icon('chevron', 16)}</span></span>
+                </button>
+                <div class="accordion-body">
+                  <div class="accordion-inner">
+                    <div class="menu-sub-content">
+                      <div class="menu-grid">${s.entries.map((e) => (e.kind === 'ask' ? askCardHtml(e.item) : dishCardHtml(e.item))).join('')}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>`;
+          }).join('')
+        : `<div class="menu-grid">${subSections[0].entries.map((e) => (e.kind === 'ask' ? askCardHtml(e.item) : dishCardHtml(e.item))).join('')}</div>`;
+
+      sections.push(`
+        <section class="menu-group ${isOpen ? 'open' : ''}" data-group-id="${esc(group.id)}">
+          <button class="menu-group-head" type="button" data-group-toggle="${esc(group.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+            <span class="mg-left">
+              <span class="mg-icon">${icon(group.icon, 20)}</span>
+              <span>
+                <span class="mg-title">${esc(group.name)}</span>
+                ${subSummary ? `<span class="mg-sub">${esc(subSummary)}</span>` : ''}
+              </span>
+            </span>
+            <span class="mg-right">
+              <span class="mg-count">${count} item${count === 1 ? '' : 's'}</span>
+              <span class="mg-chev">${icon('chevron', 18)}</span>
+            </span>
+          </button>
+          <div class="accordion-body">
+            <div class="accordion-inner">
+              <div class="menu-group-content">${innerHtml}</div>
+            </div>
+          </div>
+        </section>`);
+    }
+
+    grid.innerHTML = sections.join('');
+    syncToggleAllLabel();
   }
 
   // Quick increment / decrement for an item with no required options
