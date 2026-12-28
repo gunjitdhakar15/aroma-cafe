@@ -684,7 +684,7 @@
       <section class="container">
         <div class="menu-controls">
           <div class="search-row">
-            <label class="search-box"><span>${icon('search', 17)}</span><input id="dish-search" type="search" placeholder="Search coffee, mojitos, pizza, chai…" value="${esc(state.search)}" /></label>
+            <label class="search-box"><span>${icon('search', 17)}</span><input id="dish-search" type="search" placeholder="Search menu" value="${esc(state.search)}" /></label>
             <div class="filter-wrap" id="filter-wrap">
               <button class="btn btn-ghost filter-btn" id="filter-btn" type="button" aria-expanded="false" aria-controls="filter-popover">
                 ${icon('filter', 16)} <span class="fb-label">Filter</span><span class="filter-badge hidden" id="filter-badge">0</span>
@@ -785,6 +785,7 @@
       $('#category-rail').querySelectorAll('[data-cat]').forEach((el) => {
         el.classList.toggle('active', el.dataset.cat === state.category);
       });
+      btn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
       syncSpotlightForCategory();
       renderMenuCards();
     });
