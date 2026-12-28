@@ -1,4 +1,4 @@
-# Aroma — Cafe QR Table Ordering & Token System
+# Eraya — Cafe QR Table Ordering & Token System
 
 A production-ready, serverless web app where guests scan a QR code on their table, browse the menu, place an order, and receive a token number. Reception sees orders in real time, calls tokens (chime + optional voice), and marks them served. Guests pick up at the counter with their token or get table service.
 
@@ -14,8 +14,8 @@ npx wrangler login
 npm run deploy
 ```
 
-That gives a permanent `https://aroma-cafe.<your-subdomain>.workers.dev` URL. For auto-deploy on every push to `main`:
-1. Cloudflare Dashboard → **Workers & Pages** → **Create** → **Import from Git** → select `gunjitdhakar15/aroma-cafe`.
+That gives a permanent `https://eraya-cafe.<your-subdomain>.workers.dev` URL. For auto-deploy on every push to `main`:
+1. Cloudflare Dashboard → **Workers & Pages** → **Create** → **Import from Git** → select `gunjitdhakar15/eraya-cafe`.
 2. Build command: *(none)* — Deploy command: `npm run deploy`.
 3. Add secrets (optional, for Razorpay): `npx wrangler secret put RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
 
@@ -29,8 +29,8 @@ Two isolated Cloudflare Workers from the same codebase, each with its own Durabl
 
 | Environment | Worker | Deploy command | Secrets command |
 | --- | --- | --- | --- |
-| `test` | `aroma-cafe-test` | `npm run deploy:test` | `npx wrangler secret put RAZORPAY_KEY_ID --env test` |
-| `production` | `aroma-cafe` | `npm run deploy` | `npx wrangler secret put RAZORPAY_KEY_ID --env production` |
+| `test` | `eraya-cafe-test` | `npm run deploy:test` | `npx wrangler secret put RAZORPAY_KEY_ID --env test` |
+| `production` | `eraya-cafe` | `npm run deploy` | `npx wrangler secret put RAZORPAY_KEY_ID --env production` |
 
 Test orders, token counters and QR codes never mix with production. Flow: deploy & verify on `test` first, then `npm run deploy` to promote to production. For auto-deploy, connect the repo in Cloudflare Dashboard twice — the `test` branch with deploy command `npm run deploy:test`, and `main` with `npm run deploy`.
 
@@ -45,7 +45,7 @@ Test orders, token counters and QR codes never mix with production. Flow: deploy
 
 ## Flow
 
-0. **Aroma Home** (`/`) — first landing page with **Continue as customer** (no sign-in) and **Reception** (email + password sign-in). QR scans (`/?table=T04`) skip Home and open the customer menu directly.
+0. **Eraya Home** (`/`) — first landing page with **Continue as customer** (no sign-in) and **Reception** (email + password sign-in). QR scans (`/?table=T04`) skip Home and open the customer menu directly.
 1. **Print table QR codes** from `/qrcodes` (organizer only) and place one on each table. Each code opens `/?table=T04`.
 2. **Guest scans** → table pre-selected; browses 24 items, filters, chooses size/milk/extras and notes.
 3. **Cart** → picks **Table service** or **Counter pickup**, **Pay at counter** or **Pay online** (Razorpay), optional name.
@@ -58,7 +58,7 @@ Test orders, token counters and QR codes never mix with production. Flow: deploy
 | Path | Role |
 | --- | --- |
 | `src/worker.js` | Cloudflare Worker: `/api/*` → Durable Object, static assets otherwise |
-| `src/store.js` | `AromaState` Durable Object: orders, tables, tokens, bells, payments, WebSocket hub |
+| `src/store.js` | `ErayaState` Durable Object: orders, tables, tokens, bells, payments, WebSocket hub |
 | `src/menu.js` | Cafe config, categories, menu items, option groups |
 | `public/` | Frontend (HTML, CSS, custom SVG icons, app logic) |
 | `wrangler.jsonc` | Worker name, static assets, Durable Object binding & SQLite migration |
@@ -100,14 +100,14 @@ npx wrangler secret put RAZORPAY_WEBHOOK_SECRET --env test   # optional
 ```
 For production use `--env production` with live keys. Flow: `POST /api/payments/create` → Razorpay Checkout → `POST /api/payments/verify` (HMAC-SHA256) → token issued. Failed/cancelled payments never create an order or consume a token. Live keys require domain allowlisting in Razorpay.
 
-**To test a payment:** pick *Online* in the cart on `aroma-cafe-test`, then in Razorpay Checkout use test UPI `success@razorpay` or test card `4111 1111 1111 1111` (any future expiry, any CVV). You'll get a green **Paid** chip on the token and on reception.
+**To test a payment:** pick *Online* in the cart on `eraya-cafe-test`, then in Razorpay Checkout use test UPI `success@razorpay` or test card `4111 1111 1111 1111` (any future expiry, any CVV). You'll get a green **Paid** chip on the token and on reception.
 
 ## Organizer login
 
 `/reception`, `/qrcodes`, order management APIs, table QR images and organizer WebSocket events are protected by a signed HttpOnly session cookie. Customers need no login.
 
-- **Test environment** (`aroma-cafe-test`): `organizer@aroma.cafe` / `aroma123` (set in `wrangler.jsonc` under `env.test.vars`).
-- **Production** (`aroma-cafe`): no defaults in code — set secrets with:
+- **Test environment** (`eraya-cafe-test`): `organizer@eraya.cafe` / `eraya123` (set in `wrangler.jsonc` under `env.test.vars`).
+- **Production** (`eraya-cafe`): no defaults in code — set secrets with:
   ```bash
   npx wrangler secret put ORGANIZER_EMAIL --env production
   npx wrangler secret put ORGANIZER_PASSWORD --env production

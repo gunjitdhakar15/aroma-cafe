@@ -294,7 +294,7 @@ app.post('/api/payments/create', async (req, res) => {
       body: JSON.stringify({
         amount,
         currency: 'INR',
-        receipt: `aroma-${store.todayKey()}-${Date.now().toString(36)}`,
+        receipt: `eraya-${store.todayKey()}-${Date.now().toString(36)}`,
         notes: { table: validated.table },
       }),
     });
@@ -403,7 +403,7 @@ app.get('*', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`\n  Aroma is running at http://localhost:${PORT}`);
+  console.log(`\n  Eraya is running at http://localhost:${PORT}`);
   console.log(`  Online payments: ${razorpayEnabled ? 'Razorpay enabled' : 'off (add keys in .env to enable)'}`);
   console.log(`  Reception dashboard: http://localhost:${PORT}/reception`);
   console.log(`  Printable table QR codes: http://localhost:${PORT}/qrcodes\n`);

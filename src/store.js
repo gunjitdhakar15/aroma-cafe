@@ -38,7 +38,7 @@ function safeEqual(a, b) {
 
 function readSessionCookie(request) {
   const cookie = request.headers.get('cookie') || '';
-  const match = cookie.match(/(?:^|;\s*)aroma_session=([^;]+)/);
+  const match = cookie.match(/(?:^|;\s*)eraya_session=([^;]+)/);
   return match ? decodeURIComponent(match[1]) : '';
 }
 
@@ -49,14 +49,14 @@ async function verifySession(request, env) {
   if (parts.length !== 2) return false;
   const [expiry, sig] = parts;
   if (!/^\d+$/.test(expiry) || Number(expiry) < Date.now()) return false;
-  const expected = await hmacHex(env.SESSION_SECRET || env.ORGANIZER_PASSWORD, `aroma-organizer:${expiry}`);
+  const expected = await hmacHex(env.SESSION_SECRET || env.ORGANIZER_PASSWORD, `eraya-organizer:${expiry}`);
   return safeEqual(expected, sig);
 }
 
 function sessionHeader(expiryMs, env, secure) {
   const expiry = String(expiryMs);
-  return hmacHex(env.SESSION_SECRET || env.ORGANIZER_PASSWORD, `aroma-organizer:${expiry}`)
-    .then((sig) => `aroma_session=${encodeURIComponent(`${expiry}.${sig}`)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`);
+  return hmacHex(env.SESSION_SECRET || env.ORGANIZER_PASSWORD, `eraya-organizer:${expiry}`)
+    .then((sig) => `eraya_session=${encodeURIComponent(`${expiry}.${sig}`)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`);
 }
 
 function announcementFor(order) {
@@ -122,7 +122,7 @@ function qrSvg(text) {
   return qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }).replace(/#000000/gi, '#2B1D16');
 }
 
-export class AromaState {
+export class ErayaState {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
@@ -231,7 +231,7 @@ export class AromaState {
 
     if (path === '/api/auth/logout' && method === 'POST') {
       return json({ ok: true }, 200, {
-        'Set-Cookie': 'aroma_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0',
+        'Set-Cookie': 'eraya_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0',
       });
     }
 
@@ -368,7 +368,7 @@ export class AromaState {
           body: JSON.stringify({
             amount: validated.total * 100,
             currency: 'INR',
-            receipt: `aroma-${todayKey()}-${Date.now().toString(36)}`,
+            receipt: `eraya-${todayKey()}-${Date.now().toString(36)}`,
             notes: { table: validated.table },
           }),
         });

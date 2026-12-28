@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "aroma-cafe",
+  "name": "eraya-cafe",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-23",
   "assets": {
@@ -10,21 +10,21 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "AROMA", "class_name": "AromaState" }
+      { "name": "ERAYA", "class_name": "ErayaState" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["AromaState"] }
+    { "tag": "v1", "new_sqlite_classes": ["ErayaState"] }
   ],
   "observability": {
     "enabled": true
   },
   "env": {
     "test": {
-      "name": "aroma-cafe-test",
+      "name": "eraya-cafe-test",
       "vars": {
-        "ORGANIZER_EMAIL": "organizer@aroma.cafe",
-        "ORGANIZER_PASSWORD": "aroma123"
+        "ORGANIZER_EMAIL": "organizer@eraya.cafe",
+        "ORGANIZER_PASSWORD": "eraya123"
       },
       "assets": {
         "directory": "./public",
@@ -33,18 +33,18 @@
       },
       "durable_objects": {
         "bindings": [
-          { "name": "AROMA", "class_name": "AromaState" }
+          { "name": "ERAYA", "class_name": "ErayaState" }
         ]
       },
       "migrations": [
-        { "tag": "v1", "new_sqlite_classes": ["AromaState"] }
+        { "tag": "v1", "new_sqlite_classes": ["ErayaState"] }
       ],
       "observability": {
         "enabled": true
       }
     },
     "production": {
-      "name": "aroma-cafe",
+      "name": "eraya-cafe",
       "assets": {
         "directory": "./public",
         "not_found_handling": "single-page-application",
@@ -52,11 +52,11 @@
       },
       "durable_objects": {
         "bindings": [
-          { "name": "AROMA", "class_name": "AromaState" }
+          { "name": "ERAYA", "class_name": "ErayaState" }
         ]
       },
       "migrations": [
-        { "tag": "v1", "new_sqlite_classes": ["AromaState"] }
+        { "tag": "v1", "new_sqlite_classes": ["ErayaState"] }
       ],
       "observability": {
         "enabled": true

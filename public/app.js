@@ -1,5 +1,5 @@
 /* =========================================================
-   Aroma — QR table ordering frontend
+   Eraya — QR table ordering frontend
    ========================================================= */
 (() => {
   'use strict';
@@ -15,10 +15,10 @@
 
   const state = {
     boot: null,
-    table: localStorage.getItem('aroma_table') || 'T01',
-    cart: JSON.parse(localStorage.getItem('aroma_cart') || '[]'),
-    activeOrderId: localStorage.getItem('aroma_order') || null,
-    myOrders: JSON.parse(localStorage.getItem('aroma_orders') || '[]'),
+    table: localStorage.getItem('eraya_table') || 'T01',
+    cart: JSON.parse(localStorage.getItem('eraya_cart') || '[]'),
+    activeOrderId: localStorage.getItem('eraya_order') || null,
+    myOrders: JSON.parse(localStorage.getItem('eraya_orders') || '[]'),
     activeOrder: null,
     orders: [],
     bells: [],
@@ -72,7 +72,7 @@
   }
 
   function saveCart() {
-    localStorage.setItem('aroma_cart', JSON.stringify(state.cart));
+    localStorage.setItem('eraya_cart', JSON.stringify(state.cart));
     renderCartBar();
     syncMenuCartControls();
   }
@@ -176,14 +176,14 @@
     }
     if (path.startsWith('/track/')) {
       state.activeOrderId = decodeURIComponent(path.slice('/track/'.length));
-      localStorage.setItem('aroma_order', state.activeOrderId);
+      localStorage.setItem('eraya_order', state.activeOrderId);
       return renderTicket();
     }
     const qTable = new URLSearchParams(location.search).get('table');
     if (qTable) {
       state.table = qTable.toUpperCase();
       state.tableLocked = true;
-      localStorage.setItem('aroma_table', state.table);
+      localStorage.setItem('eraya_table', state.table);
       return renderMenu();
     }
     state.tableLocked = false;
@@ -248,7 +248,7 @@
     return `
       <form class="login-form" id="login-form" data-redirect="${esc(redirectTo)}">
         <label class="field-label" for="login-email">Email</label>
-        <input class="text-input" id="login-email" type="email" autocomplete="username" required placeholder="organizer@aroma.cafe" />
+        <input class="text-input" id="login-email" type="email" autocomplete="username" required placeholder="organizer@eraya.cafe" />
         <label class="field-label" for="login-pass" style="margin-top:12px">Password</label>
         <input class="text-input" id="login-pass" type="password" autocomplete="current-password" required placeholder="••••••••" />
         <p class="login-error" id="login-error"></p>
@@ -1510,15 +1510,15 @@
 
   function finishOrder(order) {
     state.cart = [];
-    localStorage.removeItem('aroma_cart');
+    localStorage.removeItem('eraya_cart');
     state.customerName = '';
     state.activeOrderId = order.id;
-    localStorage.setItem('aroma_order', order.id);
+    localStorage.setItem('eraya_order', order.id);
     state.myOrders = [
       { id: order.id, tokenLabel: order.tokenLabel, table: order.table, at: order.createdAt },
       ...state.myOrders.filter((o) => o.id !== order.id),
     ].slice(0, 30);
-    localStorage.setItem('aroma_orders', JSON.stringify(state.myOrders));
+    localStorage.setItem('eraya_orders', JSON.stringify(state.myOrders));
     state.activeOrder = order;
     closeDrawer();
     renderCartBar();

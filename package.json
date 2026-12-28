@@ -1,5 +1,5 @@
 {
-  "name": "aroma-cafe-qr-ordering",
+  "name": "eraya-cafe",
   "version": "1.0.0",
   "description": "QR table ordering and token-based pickup/calling system for cafes",
   "main": "server/index.js",
