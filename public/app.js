@@ -1646,6 +1646,10 @@
     $('#view').innerHTML = `
       <div class="container ticket-page">
         <div class="ticket-wrap">
+          <div class="ticket-topbar">
+            <a class="btn btn-ghost btn-sm" href="/" data-link>${icon('back', 15)} Home</a>
+            ${state.myOrders.length > 1 ? `<span class="tt-count">${state.myOrders.length} tokens</span>` : ''}
+          </div>
           <div class="ticket-card">
             <div class="ticket-top">
               <div class="ticket-kicker">${esc(state.boot.config.cafeName)} · Token</div>
