@@ -1728,18 +1728,18 @@
   }
 
   function callingBannerHtml(calling) {
+    if (!calling) return '';
     return `
-        <div class="calling-banner ${calling ? '' : 'idle'}">
+        <div class="calling-banner">
           <div>
-            <div class="cb-kicker">${calling ? `${icon('bell', 13)} Now calling` : 'Idle'}</div>
-            <div class="cb-token">${calling ? esc(calling.tokenLabel) : '—'}</div>
-            <div class="cb-msg">${calling ? `${calling.fulfillment === 'counter' ? 'Collect at counter' : `Table ${esc(calling.table)} · Serving`}${calling.customerName ? ` · ${esc(calling.customerName)}` : ''}` : ''}</div>
+            <div class="cb-kicker">${icon('bell', 13)} Now calling</div>
+            <div class="cb-token">${esc(calling.tokenLabel)}</div>
+            <div class="cb-msg">${calling.fulfillment === 'counter' ? 'Collect at counter' : `Table ${esc(calling.table)} · Serving`}${calling.customerName ? ` · ${esc(calling.customerName)}` : ''}</div>
           </div>
-          ${calling ? `
-            <div class="head-actions">
-              <button class="btn btn-ghost" id="reannounce" type="button">${icon('sound', 16)} Repeat</button>
-              <button class="btn btn-green" id="finish-calling" type="button">${icon('check', 16)} Served</button>
-            </div>` : ''}
+          <div class="head-actions">
+            <button class="btn btn-ghost" id="reannounce" type="button">${icon('sound', 16)} Repeat</button>
+            <button class="btn btn-green" id="finish-calling" type="button">${icon('check', 16)} Served</button>
+          </div>
         </div>`;
   }
 
@@ -1895,42 +1895,42 @@
     });
 
     const grid = $('#order-grid', page);
-    if (!shown.length) {
-      if (!grid.querySelector('.empty-state')) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="big">${icon('coffee', 48)}</div><h3>No orders</h3></div>`;
-      }
-      return;
-    }
-    const empty = grid.querySelector('.empty-state');
-    if (empty) empty.remove();
-
-    const existing = new Map();
-    grid.querySelectorAll('.order-card[data-order-id]').forEach((el) => existing.set(el.dataset.orderId, el));
-    const shownIds = new Set(shown.map((o) => o.id));
-    existing.forEach((el, id) => { if (!shownIds.has(id)) el.remove(); });
-
-    let cursor = grid.firstElementChild;
-    for (const o of shown) {
-      const html = orderCardHtml(o);
-      let el = existing.get(o.id);
-      if (el && el._html === html) {
-        if (el !== cursor) grid.insertBefore(el, cursor);
-        else cursor = cursor.nextElementSibling;
-      } else {
-        const tmp = document.createElement('div');
-        tmp.innerHTML = html.trim();
-        const nextEl = tmp.firstElementChild;
-        nextEl._html = html;
-        if (el) {
-          if (el === cursor) cursor = cursor.nextElementSibling;
-          el.remove();
-        }
-        grid.insertBefore(nextEl, cursor);
-      }
-    }
+    grid.innerHTML = shown.length
+      ? groupedTableStacksHtml(shown)
+      : `<div class="empty-state" style="grid-column:1/-1"><div class="big">${icon('coffee', 48)}</div><h3>No orders</h3></div>`;
   }
 
-  function orderCardHtml(o) {
+  const STATUS_LABELS = { new: 'New', preparing: 'Preparing', ready: 'Ready', called: 'Calling', served: 'Served', cancelled: 'Cancelled' };
+
+  function groupedTableStacksHtml(orders) {
+    const byTable = new Map();
+    for (const o of orders) {
+      if (!byTable.has(o.table)) byTable.set(o.table, []);
+      byTable.get(o.table).push(o);
+    }
+    const latest = (list) => Math.max(...list.map((o) => new Date(o.createdAt).getTime()));
+    return [...byTable.entries()]
+      .sort((a, b) => latest(b[1]) - latest(a[1]))
+      .map(([table, list]) => {
+        const sorted = [...list].sort((a, b) => b.tokenNumber - a.tokenNumber);
+        const counts = new Map();
+        for (const o of sorted) counts.set(o.status, (counts.get(o.status) || 0) + 1);
+        const pills = [...counts.entries()].map(([s, n]) =>
+          `<span class="status-pill status-${s}">${STATUS_LABELS[s] || s}${n > 1 ? ` ×${n}` : ''}</span>`
+        ).join('');
+        return `
+          <section class="table-stack" data-table="${esc(table)}">
+            <div class="ts-head">
+              <span class="ts-table">${icon('pin', 15)} ${esc(table)}</span>
+              <span class="ts-count">${list.length} order${list.length > 1 ? 's' : ''}</span>
+              <span class="ts-statuses">${pills}</span>
+            </div>
+            <div class="ts-cards">${sorted.map((o) => orderCardHtml(o, true)).join('')}</div>
+          </section>`;
+      }).join('');
+  }
+
+  function orderCardHtml(o, stacked = false) {
     const actions = {
       new: `<button class="btn btn-amber" data-status-btn="preparing" data-order-id="${o.id}" type="button">Start ${icon('arrow', 14)}</button>
             <button class="btn btn-ghost btn-sm" data-status-btn="cancelled" data-order-id="${o.id}" type="button">Cancel</button>`,
@@ -1944,7 +1944,7 @@
     }[o.status] || '';
 
     return `
-      <article class="order-card status-${o.status}" data-order-id="${esc(o.id)}">
+      <article class="order-card status-${o.status} ${stacked ? 'stacked' : ''}" data-order-id="${esc(o.id)}">
         <div class="oc-top">
           <div>
             <div class="oc-token">${esc(o.tokenLabel)}</div>
