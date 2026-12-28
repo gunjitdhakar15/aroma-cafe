@@ -212,6 +212,7 @@ app.get('/api/bootstrap', (req, res) => {
     tables: store.getState().tables,
     table: typeof req.query.table === 'string' ? req.query.table.toUpperCase() : null,
     payments: { enabled: razorpayEnabled, provider: 'razorpay', keyId: KEY_ID },
+    demoLogin: null,
   });
 });
 

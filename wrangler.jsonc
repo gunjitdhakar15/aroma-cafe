@@ -24,7 +24,8 @@
       "name": "eraya-cafe-test",
       "vars": {
         "ORGANIZER_EMAIL": "organizer@eraya.cafe",
-        "ORGANIZER_PASSWORD": "eraya123"
+        "ORGANIZER_PASSWORD": "eraya123",
+        "ENABLE_DEMO_LOGIN": true
       },
       "assets": {
         "directory": "./public",

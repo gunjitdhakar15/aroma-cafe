@@ -253,6 +253,7 @@
         <input class="text-input" id="login-pass" type="password" autocomplete="current-password" required placeholder="••••••••" />
         <p class="login-error" id="login-error"></p>
         <button class="btn btn-dark btn-lg btn-block" type="submit" style="margin-top:12px">${icon('arrow', 16)} Sign in</button>
+        ${state.boot.demoLogin ? `<button class="btn btn-ghost btn-block" id="quick-login" type="button" style="margin-top:8px">${icon('sparkle', 15)} Quick demo login</button>` : ''}
         ${showBack ? '<button class="btn btn-ghost btn-block" id="login-back" type="button" style="margin-top:8px">Back</button>' : ''}
       </form>`;
   }
@@ -281,6 +282,12 @@
     });
     const back = $('#login-back');
     if (back && onBack) back.addEventListener('click', onBack);
+    const quick = $('#quick-login');
+    if (quick) quick.addEventListener('click', () => {
+      $('#login-email').value = state.boot.demoLogin.email;
+      $('#login-pass').value = state.boot.demoLogin.password;
+      setTimeout(() => form.requestSubmit(), 180);
+    });
   }
 
   function renderHome() {
@@ -296,7 +303,7 @@
           <p class="home-tag">${esc(cfg.tagline)}${cfg.address ? ` · ${esc(cfg.address)}` : ''}</p>
           <div class="home-actions">
             <button class="btn btn-primary btn-lg btn-block" id="home-customer" type="button">${icon('menu', 18)} Continue as customer</button>
-            <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Reception</button>
+            <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Staff login</button>
             ${state.organizer ? '<a class="btn btn-dark btn-block" href="/reception" data-link>Open reception</a>' : ''}
           </div>
           ${state.myOrders.length ? `
@@ -331,7 +338,7 @@
       $('#home-card').innerHTML = `
         <div class="home-logo sm"><img src="/eraya-logo.png" alt="${title}" /></div>
         <h1 class="home-title" style="font-size:36px">${esc(cfg.cafeName)}</h1>
-        <p class="home-tag">Reception sign in</p>
+        <p class="home-tag">Staff login</p>
         ${loginFormHtml('/reception', true)}`;
       bindLoginForm('/reception', renderHome);
     });
@@ -345,7 +352,7 @@
         <div class="home-card">
           <div class="home-logo sm"><img src="/eraya-logo.png" alt="${esc(cfg.cafeName)}" /></div>
           <h1 class="home-title" style="font-size:36px">${esc(cfg.cafeName)}</h1>
-          <p class="home-tag">Reception sign in</p>
+          <p class="home-tag">Staff login</p>
           ${loginFormHtml(redirectTo)}
         </div>
       </div>`;

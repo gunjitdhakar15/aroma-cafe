@@ -264,6 +264,9 @@ export class ErayaState {
           provider: 'razorpay',
           keyId: this.env.RAZORPAY_KEY_ID || '',
         },
+        demoLogin: this.env.ENABLE_DEMO_LOGIN
+          ? { email: this.env.ORGANIZER_EMAIL, password: this.env.ORGANIZER_PASSWORD }
+          : null,
       });
     }
 
