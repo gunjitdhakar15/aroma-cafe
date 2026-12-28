@@ -13,12 +13,72 @@
     return mins < 1 ? 'just now' : `${mins} min ago`;
   };
 
+  function readStorageJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function writeStorageJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+  }
+
+  const normalizeTable = (value) => {
+    const code = String(value || '').trim().toUpperCase();
+    return /^[A-Z0-9-]{1,12}$/.test(code) ? code : '';
+  };
+
+  function currentMenuTable() {
+    if (location.pathname !== '/') return '';
+    return normalizeTable(new URLSearchParams(location.search).get('table'));
+  }
+
+  function loadCartsMap() {
+    const raw = readStorageJson('eraya_carts', null);
+    const map = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const legacy = readStorageJson('eraya_cart', null);
+    if (Array.isArray(legacy) && legacy.length) {
+      const target = normalizeTable(localStorage.getItem('eraya_table')) || 'T01';
+      if (!Array.isArray(map[target]) || !map[target].length) map[target] = legacy;
+      writeStorageJson('eraya_carts', map);
+      localStorage.removeItem('eraya_cart');
+    }
+    return map;
+  }
+
+  function loadPrefsMap() {
+    const raw = readStorageJson('eraya_table_prefs', null);
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  function loadTableOrdersCache() {
+    const raw = readStorageJson('eraya_table_orders', null);
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  const initialTable = normalizeTable(new URLSearchParams(location.search).get('table'))
+    || normalizeTable(localStorage.getItem('eraya_table'))
+    || 'T01';
+  const initialCarts = loadCartsMap();
+  const initialPrefs = loadPrefsMap();
+  const initialTableOrdersMap = loadTableOrdersCache();
+  const initialMyOrders = readStorageJson('eraya_orders', []);
+
   const state = {
     boot: null,
-    table: localStorage.getItem('eraya_table') || 'T01',
-    cart: JSON.parse(localStorage.getItem('eraya_cart') || '[]'),
+    table: initialTable,
+    cartsByTable: initialCarts,
+    prefsByTable: initialPrefs,
+    tableOrdersByTable: initialTableOrdersMap,
+    cart: Array.isArray(initialCarts[initialTable]) ? initialCarts[initialTable] : [],
+    tableOrders: Array.isArray(initialTableOrdersMap[initialTable]) ? initialTableOrdersMap[initialTable] : [],
     activeOrderId: localStorage.getItem('eraya_order') || null,
-    myOrders: JSON.parse(localStorage.getItem('eraya_orders') || '[]'),
+    myOrders: Array.isArray(initialMyOrders) ? initialMyOrders : [],
     activeOrder: null,
     orders: [],
     bells: [],
@@ -35,9 +95,9 @@
     modalSelections: {},
     modalQty: 1,
     modalNotes: '',
-    fulfillment: 'table',
-    paymentMethod: 'counter',
-    customerName: '',
+    fulfillment: (initialPrefs[initialTable] && initialPrefs[initialTable].fulfillment) === 'counter' ? 'counter' : 'table',
+    paymentMethod: (initialPrefs[initialTable] && initialPrefs[initialTable].paymentMethod) === 'online' ? 'online' : 'counter',
+    customerName: (initialPrefs[initialTable] && typeof initialPrefs[initialTable].customerName === 'string') ? initialPrefs[initialTable].customerName : '',
     soundOn: true,
     speechOn: false,
     live: false,
@@ -72,9 +132,120 @@
   }
 
   function saveCart() {
-    localStorage.setItem('eraya_cart', JSON.stringify(state.cart));
+    if (state.cart.length) state.cartsByTable[state.table] = state.cart;
+    else delete state.cartsByTable[state.table];
+    writeStorageJson('eraya_carts', state.cartsByTable);
     renderCartBar();
     syncMenuCartControls();
+  }
+
+  function saveTablePrefs() {
+    const prefs = {
+      fulfillment: state.fulfillment === 'counter' ? 'counter' : 'table',
+      paymentMethod: state.paymentMethod === 'online' ? 'online' : 'counter',
+      customerName: String(state.customerName || '').slice(0, 60),
+    };
+    if (prefs.fulfillment === 'table' && prefs.paymentMethod === 'counter' && !prefs.customerName) {
+      delete state.prefsByTable[state.table];
+    } else {
+      state.prefsByTable[state.table] = prefs;
+    }
+    writeStorageJson('eraya_table_prefs', state.prefsByTable);
+  }
+
+  function saveTableOrdersCache(table, orders) {
+    if (orders.length) state.tableOrdersByTable[table] = orders;
+    else delete state.tableOrdersByTable[table];
+    writeStorageJson('eraya_table_orders', state.tableOrdersByTable);
+  }
+
+  function tableCartCount(table) {
+    const lines = state.cartsByTable[table];
+    return Array.isArray(lines) ? lines.reduce((n, c) => n + (c.quantity || 0), 0) : 0;
+  }
+
+  function activateTable(rawTable) {
+    const code = normalizeTable(rawTable) || (state.boot && state.boot.tables && state.boot.tables[0]) || 'T01';
+    state.table = code;
+    try { localStorage.setItem('eraya_table', code); } catch (_) {}
+    state.cart = Array.isArray(state.cartsByTable[code]) ? state.cartsByTable[code] : [];
+    const prefs = state.prefsByTable[code] || {};
+    state.fulfillment = prefs.fulfillment === 'counter' ? 'counter' : 'table';
+    const onlineEnabled = Boolean(state.boot && state.boot.payments && state.boot.payments.enabled);
+    state.paymentMethod = prefs.paymentMethod === 'online' && onlineEnabled ? 'online' : 'counter';
+    state.customerName = typeof prefs.customerName === 'string' ? prefs.customerName : '';
+    state.tableOrders = Array.isArray(state.tableOrdersByTable[code]) ? state.tableOrdersByTable[code] : [];
+    return code;
+  }
+
+  function activeOrderIdForCurrentContext() {
+    if (currentMenuTable()) {
+      const liveForTable = state.tableOrders.find((o) => !['served', 'cancelled'].includes(o.status)) || state.tableOrders[0];
+      if (liveForTable) return liveForTable.id;
+      const localForTable = state.myOrders.find((o) => o.table === state.table);
+      return localForTable ? localForTable.id : null;
+    }
+    return state.activeOrderId;
+  }
+
+  function renderMenuTokenStrip() {
+    const slot = $('#menu-token-strip');
+    if (!slot) return;
+    const list = state.tableOrders;
+    const html = list.length ? `
+      <div class="menu-token-strip">
+        <span class="mts-label">${icon('token', 14)} ${esc(state.table)} tokens</span>
+        <div class="mts-list">
+          ${list.map((o) => `
+            <a class="token-chip mts-chip" href="/track/${encodeURIComponent(o.id)}" data-link>
+              <span class="mts-dot status-${esc(o.status)}"></span>
+              ${esc(o.tokenLabel)} · ${esc(LABELS[o.status] || o.status)}
+            </a>`).join('')}
+        </div>
+      </div>` : '';
+    if (slot._html !== html) {
+      slot.innerHTML = html;
+      slot._html = html;
+    }
+  }
+
+  function syncTokenLinks() {
+    const targetId = activeOrderIdForCurrentContext();
+    const topNav = $('#topbar .nav');
+    if (topNav && !state.organizer) {
+      const path = location.pathname;
+      const existing = topNav.querySelector('.nav-token-link');
+      if (targetId) {
+        const href = `/track/${encodeURIComponent(targetId)}`;
+        if (existing) {
+          existing.setAttribute('href', href);
+          existing.classList.toggle('active', path.startsWith('/track/'));
+        } else {
+          renderTopbar();
+        }
+      } else if (existing) {
+        existing.remove();
+      }
+    }
+  }
+
+  async function loadTableOrders(rawTable = state.table) {
+    const table = normalizeTable(rawTable);
+    if (!table) return;
+    renderMenuTokenStrip();
+    try {
+      const { orders } = await api(`/api/table-orders?table=${encodeURIComponent(table)}`);
+      if (state.table !== table) return;
+      const list = Array.isArray(orders) ? orders : [];
+      state.tableOrders = list;
+      saveTableOrdersCache(table, list);
+      if (currentMenuTable() === table) {
+        renderMenuTokenStrip();
+        syncTokenLinks();
+      }
+    } catch (_) {
+      // Keep cached tokens visible if the request fails temporarily
+    }
   }
 
   function cartCount() { return state.cart.reduce((n, c) => n + c.quantity, 0); }
@@ -181,10 +352,14 @@
     }
     const qTable = new URLSearchParams(location.search).get('table');
     if (qTable) {
-      state.table = qTable.toUpperCase();
-      state.tableLocked = true;
-      localStorage.setItem('eraya_table', state.table);
-      return renderMenu();
+      const code = normalizeTable(qTable);
+      if (code) {
+        activateTable(code);
+        state.tableLocked = true;
+        renderMenu();
+        loadTableOrders(code);
+        return;
+      }
     }
     state.tableLocked = false;
     return renderHome();
@@ -206,15 +381,17 @@
 
   function socketTag() {
     const path = location.pathname;
-    return state.organizer && (path.startsWith('/reception') || path.startsWith('/qrcodes'))
-      ? 'organizer'
-      : `order:${state.activeOrderId || ''}`;
+    if (state.organizer && (path.startsWith('/reception') || path.startsWith('/qrcodes'))) return 'organizer';
+    if (path.startsWith('/track/')) return `order:${state.activeOrderId || ''}`;
+    if (currentMenuTable()) return `table:${state.table}`;
+    return `order:${state.activeOrderId || ''}`;
   }
 
   function renderTopbar() {
     const path = location.pathname;
-    const isHome = path === '/' && !location.search.includes('table=');
+    const isHome = path === '/' && !currentMenuTable();
     const isMenu = path.startsWith('/track/') || (path === '/' && !isHome);
+    const tokenId = activeOrderIdForCurrentContext();
     const cfg = state.boot.config;
     $('#topbar').innerHTML = `
       <div class="container topbar-inner">
@@ -227,7 +404,7 @@
         </a>
         ${isHome ? '' : `
         <nav class="nav">
-          ${state.activeOrderId && !state.organizer ? `<a class="nav-link ${path.startsWith('/track/') ? 'active' : ''}" href="/track/${encodeURIComponent(state.activeOrderId)}" data-link>${icon('token', 16)} <span class="nav-text">My token</span></a>` : ''}
+          ${tokenId && !state.organizer ? `<a class="nav-link nav-token-link ${path.startsWith('/track/') ? 'active' : ''}" href="/track/${encodeURIComponent(tokenId)}" data-link>${icon('token', 16)} <span class="nav-text">My token</span></a>` : ''}
           ${state.organizer ? `
             <a class="nav-link ${path.startsWith('/reception') ? 'active' : ''}" href="/reception" data-link>${icon('reception', 16)} <span class="nav-text">Reception</span></a>
             <a class="nav-link ${path.startsWith('/qrcodes') ? 'active' : ''}" href="/qrcodes" data-link>${icon('qr', 16)} <span class="nav-text">Table QR</span></a>
@@ -294,6 +471,7 @@
     $('#cart-bar').innerHTML = '';
     const cfg = state.boot.config;
     const title = cfg.cafeSubtitle ? `${esc(cfg.cafeName)} ${esc(cfg.cafeSubtitle)}` : esc(cfg.cafeName);
+    const savedCartQty = tableCartCount(state.table);
     $('#view').innerHTML = `
       <div class="home-wrap">
         <div class="home-card" id="home-card">
@@ -306,6 +484,7 @@
             <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Staff login</button>
             ${state.organizer ? '<a class="btn btn-dark btn-block" href="/reception" data-link>Open reception</a>' : ''}
           </div>
+          ${savedCartQty > 0 ? `<p class="home-table-note">Saved cart on <b>${esc(state.table)}</b> (${savedCartQty} item${savedCartQty > 1 ? 's' : ''})</p>` : ''}
           ${state.myOrders.length ? `
             <div class="home-tokens">
               <span class="th-label">Your tokens</span>
@@ -317,13 +496,16 @@
         </div>
       </div>`;
     $('#home-customer').addEventListener('click', () => {
-      state.pickedTable = state.table;
+      state.pickedTable = state.boot.tables.includes(state.table) ? state.table : (state.boot.tables[0] || 'T01');
       $('#home-card').innerHTML = `
         <div class="home-logo sm"><img src="/eraya-logo.png" alt="${title}" /></div>
         <h1 class="home-title" style="font-size:36px">Your table</h1>
         <p class="home-tag">Choose where you're seated</p>
         <div class="table-picker" id="table-picker">
-          ${state.boot.tables.map((t) => `<button class="table-choice ${t === state.pickedTable ? 'selected' : ''}" data-table="${esc(t)}" type="button">${esc(t)}</button>`).join('')}
+          ${state.boot.tables.map((t) => {
+            const qty = tableCartCount(t);
+            return `<button class="table-choice ${t === state.pickedTable ? 'selected' : ''}" data-table="${esc(t)}" type="button">${esc(t)}${qty > 0 ? `<span class="tc-badge" aria-label="${qty} saved items">${qty}</span>` : ''}</button>`;
+          }).join('')}
         </div>
         <button class="btn btn-primary btn-lg btn-block" id="table-next" type="button" style="margin-top:18px">Next ${icon('arrow', 16)}</button>
         <button class="btn btn-ghost btn-block" id="home-back" type="button" style="margin-top:8px">Back</button>`;
@@ -725,6 +907,7 @@
               </button>`).join('')}
           </div>
         </div>
+        <div id="menu-token-strip"></div>
 
         <div class="section-head">
           <h2 id="section-title">${icon('menu', 20)} Menu</h2>
@@ -1272,7 +1455,7 @@
     const root = $('#bottom-nav');
     if (!root) return;
     const path = location.pathname;
-    const isHome = path === '/' && !location.search.includes('table=');
+    const isHome = path === '/' && !currentMenuTable();
     const hide = isHome || path.startsWith('/reception') || path.startsWith('/qrcodes');
     if (hide) { root.innerHTML = ''; return; }
 
@@ -1297,7 +1480,7 @@
         </nav>`;
       nav = root.querySelector('.bottom-nav');
       $('#bn-menu', nav).addEventListener('click', () => {
-        if (location.pathname !== '/' || !location.search.includes('table=')) {
+        if (!currentMenuTable()) {
           navigate(`/?table=${encodeURIComponent(state.table)}`);
         } else {
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1305,7 +1488,8 @@
       });
       $('#bn-cart', nav).addEventListener('click', openCartDrawer);
       $('#bn-token', nav).addEventListener('click', () => {
-        if (state.activeOrderId) navigate(`/track/${encodeURIComponent(state.activeOrderId)}`);
+        const targetId = activeOrderIdForCurrentContext();
+        if (targetId) navigate(`/track/${encodeURIComponent(targetId)}`);
         else toast('Place an order to view your token');
       });
     }
@@ -1475,7 +1659,10 @@
 
     $('#drawer-overlay').addEventListener('click', (e) => { if (e.target.id === 'drawer-overlay') closeDrawer(); });
     $('#close-drawer').addEventListener('click', closeDrawer);
-    $('#customer-name').addEventListener('input', (e) => { state.customerName = e.target.value; });
+    $('#customer-name').addEventListener('input', (e) => {
+      state.customerName = e.target.value;
+      saveTablePrefs();
+    });
     $('#drawer-items').addEventListener('click', (e) => {
       const inc = e.target.closest('[data-ci-inc]');
       if (inc) { changeCartLine(inc.dataset.ciInc, 1); return; }
@@ -1485,12 +1672,14 @@
     $('#drawer-root').querySelectorAll('[data-fulfill]').forEach((c) => c.addEventListener('click', () => {
       if (state.fulfillment === c.dataset.fulfill) return;
       state.fulfillment = c.dataset.fulfill;
+      saveTablePrefs();
       updateCartDrawer();
     }));
     $('#drawer-root').querySelectorAll('[data-pay]').forEach((c) => c.addEventListener('click', () => {
       if (c.dataset.pay === 'online' && !state.boot.payments.enabled) return;
       if (state.paymentMethod === c.dataset.pay) return;
       state.paymentMethod = c.dataset.pay;
+      saveTablePrefs();
       updateCartDrawer();
     }));
     $('#place-order').addEventListener('click', placeOrder);
@@ -1517,16 +1706,28 @@
   }
 
   function finishOrder(order) {
-    state.cart = [];
+    delete state.cartsByTable[order.table];
+    writeStorageJson('eraya_carts', state.cartsByTable);
     localStorage.removeItem('eraya_cart');
-    state.customerName = '';
+    if (order.table === state.table) {
+      state.cart = [];
+      state.customerName = '';
+      saveTablePrefs();
+    } else if (state.prefsByTable[order.table]) {
+      state.prefsByTable[order.table].customerName = '';
+      writeStorageJson('eraya_table_prefs', state.prefsByTable);
+    }
     state.activeOrderId = order.id;
-    localStorage.setItem('eraya_order', order.id);
+    try { localStorage.setItem('eraya_order', order.id); } catch (_) {}
     state.myOrders = [
       { id: order.id, tokenLabel: order.tokenLabel, table: order.table, at: order.createdAt },
       ...state.myOrders.filter((o) => o.id !== order.id),
     ].slice(0, 30);
-    localStorage.setItem('eraya_orders', JSON.stringify(state.myOrders));
+    writeStorageJson('eraya_orders', state.myOrders);
+    const cached = Array.isArray(state.tableOrdersByTable[order.table]) ? state.tableOrdersByTable[order.table] : [];
+    const nextTableOrders = [order, ...cached.filter((o) => o.id !== order.id)].slice(0, 12);
+    saveTableOrdersCache(order.table, nextTableOrders);
+    if (order.table === state.table) state.tableOrders = nextTableOrders;
     state.activeOrder = order;
     closeDrawer();
     renderCartBar();
@@ -2127,11 +2328,28 @@
     }
   }
 
+  function syncTableOrderEvent(order) {
+    if (!order || !order.table) return;
+    const prev = Array.isArray(state.tableOrdersByTable[order.table]) ? state.tableOrdersByTable[order.table] : [];
+    const next = [order, ...prev.filter((o) => o.id !== order.id)]
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || (b.tokenNumber || 0) - (a.tokenNumber || 0))
+      .slice(0, 12);
+    saveTableOrdersCache(order.table, next);
+    if (order.table === state.table) {
+      state.tableOrders = next;
+      if (currentMenuTable() === order.table) {
+        renderMenuTokenStrip();
+        syncTokenLinks();
+      }
+    }
+  }
+
   // ---------- Real-time events (WebSocket) ----------
   function handleEvent(event, data) {
     if (event === 'order:new') {
       const { order } = data;
       state.orders = [order, ...state.orders.filter((o) => o.id !== order.id)];
+      syncTableOrderEvent(order);
       if (location.pathname.startsWith('/reception')) {
         paintReception();
         playChime();
@@ -2139,6 +2357,7 @@
     } else if (event === 'order:updated') {
       const { order } = data;
       state.orders = state.orders.map((o) => (o.id === order.id ? order : o));
+      syncTableOrderEvent(order);
       if (location.pathname.startsWith('/reception')) {
         paintReception();
         if (order.status === 'called') playChime();
@@ -2159,6 +2378,9 @@
       if (location.pathname.startsWith('/reception')) paintReception();
     } else if (event === 'tables:updated') {
       state.boot.tables = data.tables;
+      if (!state.tableLocked && !data.tables.includes(state.table) && data.tables.length) {
+        activateTable(data.tables[0]);
+      }
       if (location.pathname.startsWith('/qrcodes')) paintQrPage();
     }
   }
@@ -2171,8 +2393,11 @@
       try { old.close(); } catch (_) {}
     }
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const isOrg = socketTag() === 'organizer';
-    const qs = isOrg ? 'organizer=1' : `order=${encodeURIComponent(state.activeOrderId || '')}`;
+    const tag = socketTag();
+    let qs;
+    if (tag === 'organizer') qs = 'organizer=1';
+    else if (tag.startsWith('table:')) qs = `table=${encodeURIComponent(state.table)}`;
+    else qs = `order=${encodeURIComponent(state.activeOrderId || '')}`;
     const ws = new WebSocket(`${proto}//${location.host}/api/events?${qs}`);
     eventSocket = ws;
     ws.addEventListener('open', () => { state.live = true; });
@@ -2209,10 +2434,19 @@
     if (card) openItemModal(card.dataset.item);
   });
 
-  window.addEventListener('popstate', () => { route(); renderTopbar(); renderBottomNav(); });
+  window.addEventListener('popstate', () => {
+    route();
+    renderTopbar();
+    renderBottomNav();
+    const tag = socketTag();
+    if (state.socketTag !== tag) {
+      state.socketTag = tag;
+      connectEvents();
+    }
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); closeDrawer(); closeFilterPopover(); } });
 
-  // Fallback polling when SSE is unavailable
+  // Fallback polling when WebSocket is unavailable
   setInterval(() => {
     if (!state.live) {
       if (location.pathname.startsWith('/reception')) refreshReception();
@@ -2221,6 +2455,8 @@
           state.activeOrder = order;
           if ($('#view').querySelector('.ticket-card')) paintTicket(order);
         }).catch(() => {});
+      } else if (currentMenuTable()) {
+        loadTableOrders(state.table);
       }
     }
   }, 8000);
@@ -2230,10 +2466,11 @@
     try {
       state.boot = await api('/api/bootstrap');
       try { state.organizer = (await api('/api/auth/session')).authenticated; } catch (_) {}
-      if (!new URLSearchParams(location.search).get('table')) {
-        if (!state.boot.tables.includes(state.table) && state.boot.tables.length) {
-          state.table = 'T01';
-        }
+      const qTable = normalizeTable(new URLSearchParams(location.search).get('table'));
+      if (!qTable && !state.boot.tables.includes(state.table) && state.boot.tables.length) {
+        activateTable(state.boot.tables[0]);
+      } else {
+        activateTable(qTable || state.table);
       }
       state.socketTag = socketTag();
       route();

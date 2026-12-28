@@ -12,9 +12,13 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
-function todayKey() {
-  const d = new Date();
+function dayKey(value) {
+  const d = value ? new Date(value) : new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function todayKey() {
+  return dayKey();
 }
 
 async function hmacHex(secret, message) {
@@ -158,8 +162,12 @@ export class ErayaState {
     this.emitToTags(['organizer'], event, data);
   }
 
+  broadcastOrderEvent(event, order) {
+    this.emitToTags(['organizer', `order:${order.id}`, `table:${order.table}`], event, { order });
+  }
+
   broadcastOrderUpdate(order) {
-    this.emitToTags(['organizer', `order:${order.id}`], 'order:updated', { order });
+    this.broadcastOrderEvent('order:updated', order);
   }
 
   findOrder(key) {
@@ -167,7 +175,7 @@ export class ErayaState {
     const norm = raw.replace(/^#/, '').replace(/^0+(?=\d)/, '');
     const state = this.cache;
     return state.orders.find((o) =>
-      o.id === raw || o.id === norm || String(o.token) === norm ||
+      o.id === raw || o.id === norm || String(o.tokenNumber) === norm ||
       (o.tokenLabel === `#${norm.padStart(3, '0')}`)
     ) || null;
   }
@@ -239,7 +247,11 @@ export class ErayaState {
     if (path === '/api/events' && request.headers.get('Upgrade') === 'websocket') {
       const pair = new WebSocketPair();
       const isOrg = url.searchParams.get('organizer') === '1' && await verifySession(request, this.env);
-      const tags = isOrg ? ['organizer'] : ['customer', `order:${url.searchParams.get('order') || ''}`];
+      const qTable = String(url.searchParams.get('table') || '').trim().toUpperCase();
+      const tableTag = /^[A-Z0-9-]{1,12}$/.test(qTable) ? [`table:${qTable}`] : [];
+      const orderParam = url.searchParams.get('order') || '';
+      const orderTag = orderParam ? [`order:${orderParam}`] : [];
+      const tags = isOrg ? ['organizer'] : ['customer', ...orderTag, ...tableTag];
       this.ctx.acceptWebSocket(pair[1], tags);
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
@@ -298,6 +310,22 @@ export class ErayaState {
       return json({ orders, bells: state.bells, today: todayKey() });
     }
 
+    if (path === '/api/table-orders' && method === 'GET') {
+      const table = String(url.searchParams.get('table') || '').trim().toUpperCase();
+      if (!/^[A-Z0-9-]{1,12}$/.test(table)) return json({ error: 'Invalid table' }, 400);
+      const today = todayKey();
+      const orders = state.orders
+        .filter((o) => o.table === table && (!['served', 'cancelled'].includes(o.status) || dayKey(o.createdAt) === today))
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || (b.tokenNumber || 0) - (a.tokenNumber || 0))
+        .slice(0, 12)
+        .map((o) => ({
+          id: o.id, tokenLabel: o.tokenLabel, table: o.table, status: o.status,
+          payment: o.payment, fulfillment: o.fulfillment, total: o.total,
+          items: o.items, createdAt: o.createdAt, updatedAt: o.updatedAt,
+        }));
+      return json({ orders });
+    }
+
     const bellMatch = path.match(/^\/api\/bells\/([^/]+)$/);
     if (bellMatch && method === 'DELETE') {
       state.bells = state.bells.filter((b) => b.id !== bellMatch[1]);
@@ -350,7 +378,7 @@ export class ErayaState {
       if (validated.error) return json({ error: validated.error }, 400);
       const order = this.finalizeOrder(validated, { method: 'counter', status: 'due' });
       await this.save();
-      this.broadcastOrganizer('order:new', { order });
+      this.broadcastOrderEvent('order:new', order);
       return json({ order }, 201);
     }
 
@@ -405,7 +433,7 @@ export class ErayaState {
       });
       state.pendingPayments = state.pendingPayments.filter((p) => p.id !== pending.id);
       await this.save();
-      if (!existing) this.broadcastOrganizer('order:new', { order });
+      if (!existing) this.broadcastOrderEvent('order:new', order);
       return json({ order }, 201);
     }
 
@@ -428,7 +456,7 @@ export class ErayaState {
           });
           state.pendingPayments = state.pendingPayments.filter((p) => p.id !== pending.id);
           await this.save();
-          this.broadcastOrganizer('order:new', { order });
+          this.broadcastOrderEvent('order:new', order);
         }
       }
       return json({ ok: true });

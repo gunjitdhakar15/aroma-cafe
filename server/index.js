@@ -267,6 +267,22 @@ app.get('/api/orders', (req, res) => {
   res.json({ orders, bells: state.bells, today: store.todayKey() });
 });
 
+app.get('/api/table-orders', (req, res) => {
+  const table = String(req.query.table || '').trim().toUpperCase();
+  if (!/^[A-Z0-9-]{1,12}$/.test(table)) return res.status(400).json({ error: 'Invalid table' });
+  const today = store.todayKey();
+  const orders = store.getState().orders
+    .filter((o) => o.table === table && (!['served', 'cancelled'].includes(o.status) || store.dayKey(o.createdAt) === today))
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || (b.tokenNumber || 0) - (a.tokenNumber || 0))
+    .slice(0, 12)
+    .map((o) => ({
+      id: o.id, tokenLabel: o.tokenLabel, table: o.table, status: o.status,
+      payment: o.payment, fulfillment: o.fulfillment, total: o.total,
+      items: o.items, createdAt: o.createdAt, updatedAt: o.updatedAt,
+    }));
+  res.json({ orders });
+});
+
 app.get('/api/orders/:id', (req, res) => {
   const order = store.findOrder(req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });

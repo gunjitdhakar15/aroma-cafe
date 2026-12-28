@@ -38,9 +38,13 @@ function save() {
   fs.renameSync(tmp, DB_FILE);
 }
 
-function todayKey() {
-  const d = new Date();
+function dayKey(value) {
+  const d = value ? new Date(value) : new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function todayKey() {
+  return dayKey();
 }
 
 function nextToken() {
@@ -75,7 +79,7 @@ function findOrder(idOrToken) {
   return db.orders.find((o) =>
     o.id === raw ||
     o.id === key ||
-    String(o.token) === key ||
+    String(o.tokenNumber) === key ||
     o.tokenLabel === `#${key.padStart(3, '0')}`
   ) || null;
 }
@@ -134,4 +138,5 @@ module.exports = {
   findOrderByRazorpayOrderId,
   setTables,
   todayKey,
+  dayKey,
 };
