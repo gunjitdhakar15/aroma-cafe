@@ -204,20 +204,6 @@
       || (b.tokenNumber || 0) - (a.tokenNumber || 0);
   }
 
-  function currentHomeTickets() {
-    const map = new Map();
-    const tableList = Array.isArray(state.tableOrdersByTable[state.table]) ? state.tableOrdersByTable[state.table] : [];
-    for (const o of tableList) {
-      map.set(o.id, { id: o.id, tokenLabel: o.tokenLabel, table: o.table, status: o.status, createdAt: o.createdAt || '' });
-    }
-    for (const o of state.myOrders) {
-      if (!map.has(o.id)) {
-        map.set(o.id, { id: o.id, tokenLabel: o.tokenLabel, table: o.table, status: o.status || '', createdAt: o.at || '' });
-      }
-    }
-    return [...map.values()].sort(orderSortDesc);
-  }
-
   function activeOrderIdForCurrentContext() {
     if (currentMenuTable()) {
       const liveForTable = state.tableOrders.find((o) => !['served', 'cancelled'].includes(o.status)) || state.tableOrders[0];
@@ -226,9 +212,7 @@
       return localForTable ? localForTable.id : null;
     }
     if (location.pathname.startsWith('/track/')) return state.activeOrderId;
-    const homeList = currentHomeTickets();
-    const activeHome = homeList.find((o) => o.status && !['served', 'cancelled'].includes(o.status)) || homeList[0];
-    return activeHome ? activeHome.id : state.activeOrderId;
+    return null;
   }
 
   function currentTicketCountForContext() {
@@ -242,8 +226,7 @@
       const ids = new Set([state.activeOrder.id, ...tableList.map((o) => o.id)]);
       return ids.size;
     }
-    const homeCount = currentHomeTickets().length;
-    return homeCount || (state.activeOrderId ? 1 : 0);
+    return 0;
   }
 
   function renderMenuTokenStrip() {
@@ -265,34 +248,6 @@
       slot.innerHTML = html;
       slot._html = html;
     }
-  }
-
-  function homeTicketsHtml() {
-    const list = currentHomeTickets();
-    const ticketId = activeOrderIdForCurrentContext();
-    const btnHtml = ticketId
-      ? `<a class="btn btn-dark btn-lg btn-block" id="home-ticket-btn" href="/track/${encodeURIComponent(ticketId)}" data-link>${icon('token', 18)} ${list.length > 1 ? `My tickets (${list.length})` : 'My ticket'}</a>`
-      : '';
-    const chipsHtml = list.length ? `
-      <div class="home-tokens">
-        <span class="th-label">Your tickets</span>
-        <div class="th-list">
-          ${list.slice(0, 6).map((o) => `
-            <a class="token-chip" href="/track/${encodeURIComponent(o.id)}" data-link>
-              ${o.status ? `<span class="mts-dot status-${esc(o.status)}"></span>` : ''}${esc(o.tokenLabel)} · ${esc(o.table)}
-            </a>`).join('')}
-        </div>
-      </div>` : '';
-    return { btnHtml, chipsHtml };
-  }
-
-  function syncHomeTicketUI() {
-    const slot = $('#home-ticket-slot');
-    const chipsSlot = $('#home-tokens-slot');
-    if (!slot && !chipsSlot) return;
-    const { btnHtml, chipsHtml } = homeTicketsHtml();
-    if (slot && slot._html !== btnHtml) { slot.innerHTML = btnHtml; slot._html = btnHtml; }
-    if (chipsSlot && chipsSlot._html !== chipsHtml) { chipsSlot.innerHTML = chipsHtml; chipsSlot._html = chipsHtml; }
   }
 
   function syncTokenLinks() {
@@ -332,9 +287,6 @@
       if (state.table === table) state.tableOrders = list;
       if (currentMenuTable() === table) {
         renderMenuTokenStrip();
-        syncTokenLinks();
-      } else if (location.pathname === '/' && !currentMenuTable()) {
-        syncHomeTicketUI();
         syncTokenLinks();
       } else if (location.pathname.startsWith('/track/') && state.activeOrder && state.activeOrder.table === table) {
         paintTicketStack();
@@ -492,24 +444,27 @@
     const path = location.pathname;
     const isHome = path === '/' && !currentMenuTable();
     const tokenId = activeOrderIdForCurrentContext();
+    const brandTable = path.startsWith('/track/') && state.activeOrder && state.activeOrder.table
+      ? state.activeOrder.table
+      : state.table;
     const cfg = state.boot.config;
     $('#topbar').innerHTML = `
       <div class="container topbar-inner">
-        <a class="brand" href="${isHome ? '/' : `/?table=${encodeURIComponent(state.table)}`}" data-link>
+        <a class="brand" href="${isHome ? '/' : `/?table=${encodeURIComponent(brandTable)}`}" data-link>
           <div class="brand-mark"><img src="/eraya-logo.png" alt="${esc(cfg.cafeName)} logo" /></div>
           <div>
             <div class="brand-name">${esc(cfg.cafeName)}</div>
             <div class="brand-tag">${esc(cfg.cafeSubtitle || cfg.tagline)}</div>
           </div>
         </a>
-        ${(tokenId && !state.organizer) || (state.organizer && !isHome) ? `
+        ${isHome ? '' : `
         <nav class="nav">
           ${tokenId && !state.organizer ? `<a class="nav-link nav-token-link ${path.startsWith('/track/') ? 'active' : ''}" href="/track/${encodeURIComponent(tokenId)}" data-link>${icon('token', 16)} <span class="nav-text">My ticket</span></a>` : ''}
           ${state.organizer ? `
             <a class="nav-link ${path.startsWith('/reception') ? 'active' : ''}" href="/reception" data-link>${icon('reception', 16)} <span class="nav-text">Reception</span></a>
             <a class="nav-link ${path.startsWith('/qrcodes') ? 'active' : ''}" href="/qrcodes" data-link>${icon('qr', 16)} <span class="nav-text">Table QR</span></a>
             <button class="nav-link" id="signout-btn" type="button" title="Sign out" aria-label="Sign out">${icon('logout', 16)}</button>` : ''}
-        </nav>` : ''}
+        </nav>`}
       </div>`;
     const out = $('#signout-btn');
     if (out) out.addEventListener('click', async () => {
@@ -571,31 +526,19 @@
     $('#cart-bar').innerHTML = '';
     const cfg = state.boot.config;
     const title = cfg.cafeSubtitle ? `${esc(cfg.cafeName)} ${esc(cfg.cafeSubtitle)}` : esc(cfg.cafeName);
-    const savedCartQty = tableCartCount(state.table);
-    const { btnHtml, chipsHtml } = homeTicketsHtml();
     $('#view').innerHTML = `
       <div class="home-wrap">
         <div class="home-card" id="home-card">
           <div class="home-logo"><img src="/eraya-logo.png" alt="${title}" /></div>
-          <span class="eyebrow" style="margin-top:16px">${icon('bamboo', 14)} ${esc(cfg.greeting)}</span>
+          <span class="eyebrow" style="margin-top:16px">${icon('bamboo', 14)} Staff &amp; developer portal</span>
           <h1 class="home-title">${esc(cfg.cafeName)}</h1>
           <p class="home-tag">${esc(cfg.tagline)}${cfg.address ? ` · ${esc(cfg.address)}` : ''}</p>
           <div class="home-actions">
             <button class="btn btn-primary btn-lg btn-block" id="home-customer" type="button">${icon('menu', 18)} Continue as customer</button>
-            <div id="home-ticket-slot">${btnHtml}</div>
-            <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Staff login</button>
-            ${state.organizer ? '<a class="btn btn-dark btn-block" href="/reception" data-link>Open reception</a>' : ''}
+            <button class="btn btn-dark btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Continue as staff</button>
           </div>
-          ${savedCartQty > 0 ? `<p class="home-table-note">Saved cart on <b>${esc(state.table)}</b> (${savedCartQty} item${savedCartQty > 1 ? 's' : ''})</p>` : ''}
-          <div id="home-tokens-slot" style="width:100%">${chipsHtml}</div>
-          ${cfg.instagram ? `<a class="ig-link" href="${esc(cfg.instagram)}" target="_blank" rel="noopener noreferrer">${icon('instagram', 15)} ${esc(cfg.instagramHandle || 'Instagram')}</a>` : ''}
         </div>
       </div>`;
-    const tSlot = $('#home-ticket-slot');
-    if (tSlot) tSlot._html = btnHtml;
-    const cSlot = $('#home-tokens-slot');
-    if (cSlot) cSlot._html = chipsHtml;
-    loadTableOrders(state.table);
     $('#home-customer').addEventListener('click', () => {
       state.pickedTable = state.boot.tables.includes(state.table) ? state.table : (state.boot.tables[0] || 'T01');
       $('#home-card').innerHTML = `
@@ -614,10 +557,14 @@
         state.pickedTable = b.dataset.table;
         $('#table-picker').querySelectorAll('[data-table]').forEach((x) => x.classList.toggle('selected', x === b));
       }));
-      $('#table-next').addEventListener('click', () => navigate(`/?table=${encodeURIComponent(state.pickedTable)}`));
+      $('#table-next').addEventListener('click', () => navigate(`/?table=${encodeURIComponent(state.pickedTable)}`, true));
       $('#home-back').addEventListener('click', renderHome);
     });
     $('#home-organizer').addEventListener('click', () => {
+      if (state.organizer) {
+        navigate('/reception');
+        return;
+      }
       $('#home-card').innerHTML = `
         <div class="home-logo sm"><img src="/eraya-logo.png" alt="${title}" /></div>
         <h1 class="home-title" style="font-size:36px">${esc(cfg.cafeName)}</h1>
@@ -682,17 +629,6 @@
       .replace(/^Special Cup Of\s+/i, '');
   }
 
-  function spotlightArcDotX(idx, total) {
-    if (total <= 1) return 300;
-    return 80 + (idx / (total - 1)) * 440;
-  }
-
-  function spotlightArcDotY(idx, total) {
-    if (total <= 1) return 18;
-    const t = idx / (total - 1);
-    return (1 - t) * (1 - t) * 40 + 2 * (1 - t) * t * -4 + t * t * 40;
-  }
-
   function categoryNameFor(id) {
     const grp = CATEGORY_GROUPS.find((g) => g.id === id);
     if (grp) return grp.name;
@@ -748,14 +684,6 @@
       if (nm) nm.innerHTML = spotlightSideMediaHtml(nextItem);
     }
 
-    const dot = $('#sp-arc-dot');
-    if (dot) {
-      const dx = spotlightArcDotX(state.spotlightIndex, list.length);
-      const dy = spotlightArcDotY(state.spotlightIndex, list.length);
-      dot.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
-    }
-    const counter = $('#sp-counter');
-    if (counter) counter.textContent = `${state.spotlightIndex + 1} / ${list.length}`;
     const kicker = $('#sp-kicker-text');
     if (kicker) kicker.textContent = spotlightKickerText();
     const tags = $('#sp-tags');
@@ -803,23 +731,12 @@
     const prevItem = list[(state.spotlightIndex - 1 + list.length) % list.length];
     const nextItem = list[(state.spotlightIndex + 1) % list.length];
     const hasMultiple = list.length > 1;
-    const dotX = spotlightArcDotX(state.spotlightIndex, list.length);
-    const dotY = spotlightArcDotY(state.spotlightIndex, list.length);
     const hasOpts = !item._ask && (item.options || []).length > 0;
     return `
       <section class="container spotlight-wrap">
         <div class="spotlight-card" id="spotlight-card">
-          <svg class="sp-arc" viewBox="0 0 600 48" fill="none" aria-hidden="true">
-            <path d="M 80 40 Q 300 -4 520 40" stroke="rgba(231,195,141,0.34)" stroke-width="1.5" stroke-dasharray="4 5"/>
-            <g id="sp-arc-dot" class="sp-arc-dot" style="transform: translate(${dotX.toFixed(1)}px, ${dotY.toFixed(1)}px)">
-              <circle cx="0" cy="0" r="5" fill="#F2CC92"/>
-            </g>
-          </svg>
           <div class="sp-top">
             <span class="sp-kicker">${icon('sparkle', 13)} <span id="sp-kicker-text">${esc(spotlightKickerText())}</span></span>
-            <div class="sp-controls">
-              <span class="sp-counter" id="sp-counter">${state.spotlightIndex + 1} / ${list.length}</span>
-            </div>
           </div>
           <div class="sp-body">
             <div class="sp-info" id="sp-info">
@@ -1625,8 +1542,9 @@
     const root = $('#bottom-nav');
     if (!root) return;
     const path = location.pathname;
+    const isPortal = path === '/' && !currentMenuTable();
     const showingLogin = Boolean($('#view .login-form'));
-    const hide = showingLogin || path.startsWith('/reception') || path.startsWith('/qrcodes');
+    const hide = isPortal || showingLogin || path.startsWith('/reception') || path.startsWith('/qrcodes');
     if (hide) { root.innerHTML = ''; return; }
 
     const count = cartCount();
@@ -2088,6 +2006,7 @@
       saveTableOrdersCache(order.table, merged);
       if (state.table === order.table) state.tableOrders = merged;
       paintTicket(order);
+      renderTopbar();
       syncTokenLinks();
       renderBottomNav();
       const tag = socketTag();
@@ -2101,7 +2020,7 @@
         <div class="container ticket-page"><div class="ticket-wrap">
           <div class="ticket-card"><div class="ticket-body empty-state">
             <div class="big">${icon('ticketEmpty', 48)}</div><h3>Token not found</h3>
-            <div style="margin-top:18px"><a class="btn btn-primary" href="/" data-link>Home</a></div>
+            <div style="margin-top:18px"><a class="btn btn-primary" href="/?table=${encodeURIComponent(state.table)}" data-link>Menu</a></div>
           </div></div>
         </div></div>`;
     }
@@ -2122,7 +2041,7 @@
     const activeCount = stack.filter((o) => !['served', 'cancelled'].includes(o.status)).length;
     const html = `
       <div class="ticket-topbar">
-        <a class="btn btn-ghost btn-sm" href="/" data-link>${icon('back', 15)} Home</a>
+        <a class="btn btn-ghost btn-sm" href="/?table=${encodeURIComponent(order.table)}" data-link>${icon('back', 15)} Home</a>
         <span class="tt-count">${esc(order.table)} · ${stack.length} ${stack.length === 1 ? 'ticket' : 'tickets'}${activeCount > 1 ? ` (${activeCount} active)` : ''}</span>
         <a class="btn btn-primary btn-sm" href="/?table=${encodeURIComponent(order.table)}" data-link>${icon('plus', 14)} Order</a>
       </div>
@@ -2601,9 +2520,6 @@
       state.tableOrders = next;
       if (currentMenuTable() === order.table) {
         renderMenuTokenStrip();
-        syncTokenLinks();
-      } else if (location.pathname === '/' && !currentMenuTable()) {
-        syncHomeTicketUI();
         syncTokenLinks();
       }
     }
