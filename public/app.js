@@ -952,9 +952,9 @@
   function askCardHtml(item) {
     return `
       <article class="dish-card ask-only" data-ask="${esc(item.name)}">
-        <div class="dish-visual tint-${esc(item.tint)}">
+        <div class="dish-visual ${item.image ? 'has-photo' : `tint-${esc(item.tint)}`}">
           <span class="badge">${icon('leaf', 12)} Pasta</span>
-          ${icon(item.icon, 68)}
+          ${item.image ? `<img class="dish-photo" src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" />` : icon(item.icon, 68)}
         </div>
         <div class="dish-body">
           <div class="dish-title-row">
