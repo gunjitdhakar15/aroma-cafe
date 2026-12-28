@@ -48,6 +48,30 @@ body {
   min-height: 100vh;
 }
 
+/* ---------- Subtle click motion on every interactive control ---------- */
+button, .btn, .nav-link, .brand, a[data-link], .cat-chip, .filter-chip, .table-choice,
+.sp-pill, .sp-side, .token-chip, .board-tab, .toggle-btn, .menu-group-head,
+.menu-sub-head, .toggle-all-btn, .add-btn, .qty-in-card button, .bn-tab, .bn-fab,
+.fp-clear, .opt-badge-card, .modal-tab, .ig-link, .hc-ig {
+  transition: transform .16s cubic-bezier(.2, .9, .3, 1), background-color .18s ease,
+              border-color .18s ease, box-shadow .18s ease, color .18s ease, opacity .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+button:not(:disabled):active,
+.btn:not(:disabled):active,
+.nav-link:active,
+.cat-chip:active, .filter-chip:active, .table-choice:active,
+.sp-pill:active, .sp-side:active, .token-chip:active, .board-tab:active,
+.toggle-btn:active, .menu-group-head:active, .menu-sub-head:active,
+.toggle-all-btn:active, .add-btn:active, .bn-tab:active, .bn-fab:active,
+.fp-clear:active, .opt-badge-card:active, .modal-tab:active {
+  transform: scale(.95);
+}
+button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Hero-only faded Eraya Café courtyard photo + delicate bamboo reed lines */
 .hero-band {
   position: relative;

@@ -26,6 +26,7 @@
     bell: `<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6ZM10 19a2 2 0 0 0 4 0" ${s}/>`,
     print: `<path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" ${s}/><rect x="7" y="14" width="10" height="7" rx="1.5" ${s}/><circle cx="17.5" cy="10.5" r=".8" fill="currentColor"/>`,
     close: `<path d="M6 6l12 12M18 6 6 18" ${s}/>`,
+    logout: `<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M15 8l4 4-4 4M19 12H9" ${s}/>`,
     plus: `<path d="M12 5v14M5 12h14" ${s}/>`,
     minus: `<path d="M5 12h14" ${s}/>`,
     check: `<path d="m5 12.5 4.5 4.5L19 7" ${s}/>`,

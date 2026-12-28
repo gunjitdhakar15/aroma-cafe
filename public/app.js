@@ -231,7 +231,7 @@
           ${state.organizer ? `
             <a class="nav-link ${path.startsWith('/reception') ? 'active' : ''}" href="/reception" data-link>${icon('reception', 16)} <span class="nav-text">Reception</span></a>
             <a class="nav-link ${path.startsWith('/qrcodes') ? 'active' : ''}" href="/qrcodes" data-link>${icon('qr', 16)} <span class="nav-text">Table QR</span></a>
-            <button class="nav-link" id="signout-btn" type="button" title="Sign out">${icon('close', 16)}</button>` : ''}
+            <button class="nav-link" id="signout-btn" type="button" title="Sign out" aria-label="Sign out">${icon('logout', 16)}</button>` : ''}
         </nav>`}
       </div>`;
     const out = $('#signout-btn');
