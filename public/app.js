@@ -80,6 +80,7 @@
     activeOrderId: localStorage.getItem('eraya_order') || null,
     myOrders: Array.isArray(initialMyOrders) ? initialMyOrders : [],
     activeOrder: null,
+    expandedTicketIds: new Set(),
     orders: [],
     bells: [],
     category: 'all',
@@ -178,6 +179,45 @@
     return code;
   }
 
+  const CATEGORY_GROUPS = [
+    { id: 'group:hot', name: 'Hot Drinks', icon: 'coffee', cats: ['hot-beverages', 'tea'] },
+    { id: 'group:cold', name: 'Cold Drinks', icon: 'cold', cats: ['cold-beverages', 'refreshers', 'mocktails', 'shakes'] },
+    { id: 'group:bites', name: 'Bites', icon: 'fries', cats: ['starters', 'garlic-bread', 'special-menu'] },
+    { id: 'group:mains', name: 'Mains', icon: 'pizza', cats: ['pizza', 'sandwiches', 'burgers', 'pasta'] },
+  ];
+
+  function categoryMatches(itemCategory, selected) {
+    if (!selected || selected === 'all') return true;
+    const grp = CATEGORY_GROUPS.find((g) => g.id === selected);
+    return grp ? grp.cats.includes(itemCategory) : itemCategory === selected;
+  }
+
+  function activeGroupTabId(selected) {
+    if (!selected || selected === 'all') return 'all';
+    if (selected.startsWith('group:')) return selected;
+    const grp = CATEGORY_GROUPS.find((g) => g.cats.includes(selected));
+    return grp ? grp.id : 'all';
+  }
+
+  function orderSortDesc(a, b) {
+    return String(b.createdAt || b.at || '').localeCompare(String(a.createdAt || a.at || ''))
+      || (b.tokenNumber || 0) - (a.tokenNumber || 0);
+  }
+
+  function currentHomeTickets() {
+    const map = new Map();
+    const tableList = Array.isArray(state.tableOrdersByTable[state.table]) ? state.tableOrdersByTable[state.table] : [];
+    for (const o of tableList) {
+      map.set(o.id, { id: o.id, tokenLabel: o.tokenLabel, table: o.table, status: o.status, createdAt: o.createdAt || '' });
+    }
+    for (const o of state.myOrders) {
+      if (!map.has(o.id)) {
+        map.set(o.id, { id: o.id, tokenLabel: o.tokenLabel, table: o.table, status: o.status || '', createdAt: o.at || '' });
+      }
+    }
+    return [...map.values()].sort(orderSortDesc);
+  }
+
   function activeOrderIdForCurrentContext() {
     if (currentMenuTable()) {
       const liveForTable = state.tableOrders.find((o) => !['served', 'cancelled'].includes(o.status)) || state.tableOrders[0];
@@ -185,7 +225,25 @@
       const localForTable = state.myOrders.find((o) => o.table === state.table);
       return localForTable ? localForTable.id : null;
     }
-    return state.activeOrderId;
+    if (location.pathname.startsWith('/track/')) return state.activeOrderId;
+    const homeList = currentHomeTickets();
+    const activeHome = homeList.find((o) => o.status && !['served', 'cancelled'].includes(o.status)) || homeList[0];
+    return activeHome ? activeHome.id : state.activeOrderId;
+  }
+
+  function currentTicketCountForContext() {
+    if (currentMenuTable()) {
+      const ids = new Set(state.tableOrders.map((o) => o.id));
+      state.myOrders.filter((o) => o.table === state.table).forEach((o) => ids.add(o.id));
+      return ids.size;
+    }
+    if (location.pathname.startsWith('/track/') && state.activeOrder) {
+      const tableList = state.tableOrdersByTable[state.activeOrder.table] || [];
+      const ids = new Set([state.activeOrder.id, ...tableList.map((o) => o.id)]);
+      return ids.size;
+    }
+    const homeCount = currentHomeTickets().length;
+    return homeCount || (state.activeOrderId ? 1 : 0);
   }
 
   function renderMenuTokenStrip() {
@@ -194,7 +252,7 @@
     const list = state.tableOrders;
     const html = list.length ? `
       <div class="menu-token-strip">
-        <span class="mts-label">${icon('token', 14)} ${esc(state.table)} tokens</span>
+        <span class="mts-label">${icon('token', 14)} ${esc(state.table)} ${list.length === 1 ? 'ticket' : 'tickets'}</span>
         <div class="mts-list">
           ${list.map((o) => `
             <a class="token-chip mts-chip" href="/track/${encodeURIComponent(o.id)}" data-link>
@@ -207,6 +265,34 @@
       slot.innerHTML = html;
       slot._html = html;
     }
+  }
+
+  function homeTicketsHtml() {
+    const list = currentHomeTickets();
+    const ticketId = activeOrderIdForCurrentContext();
+    const btnHtml = ticketId
+      ? `<a class="btn btn-dark btn-lg btn-block" id="home-ticket-btn" href="/track/${encodeURIComponent(ticketId)}" data-link>${icon('token', 18)} ${list.length > 1 ? `My tickets (${list.length})` : 'My ticket'}</a>`
+      : '';
+    const chipsHtml = list.length ? `
+      <div class="home-tokens">
+        <span class="th-label">Your tickets</span>
+        <div class="th-list">
+          ${list.slice(0, 6).map((o) => `
+            <a class="token-chip" href="/track/${encodeURIComponent(o.id)}" data-link>
+              ${o.status ? `<span class="mts-dot status-${esc(o.status)}"></span>` : ''}${esc(o.tokenLabel)} · ${esc(o.table)}
+            </a>`).join('')}
+        </div>
+      </div>` : '';
+    return { btnHtml, chipsHtml };
+  }
+
+  function syncHomeTicketUI() {
+    const slot = $('#home-ticket-slot');
+    const chipsSlot = $('#home-tokens-slot');
+    if (!slot && !chipsSlot) return;
+    const { btnHtml, chipsHtml } = homeTicketsHtml();
+    if (slot && slot._html !== btnHtml) { slot.innerHTML = btnHtml; slot._html = btnHtml; }
+    if (chipsSlot && chipsSlot._html !== chipsHtml) { chipsSlot.innerHTML = chipsHtml; chipsSlot._html = chipsHtml; }
   }
 
   function syncTokenLinks() {
@@ -227,24 +313,36 @@
         existing.remove();
       }
     }
+    const badge = $('#bn-ticket-badge');
+    if (badge) {
+      const cnt = currentTicketCountForContext();
+      badge.textContent = String(cnt);
+      badge.classList.toggle('hidden', cnt === 0);
+    }
   }
 
   async function loadTableOrders(rawTable = state.table) {
     const table = normalizeTable(rawTable);
-    if (!table) return;
-    renderMenuTokenStrip();
+    if (!table) return [];
+    if (currentMenuTable() === table) renderMenuTokenStrip();
     try {
       const { orders } = await api(`/api/table-orders?table=${encodeURIComponent(table)}`);
-      if (state.table !== table) return;
       const list = Array.isArray(orders) ? orders : [];
-      state.tableOrders = list;
       saveTableOrdersCache(table, list);
+      if (state.table === table) state.tableOrders = list;
       if (currentMenuTable() === table) {
         renderMenuTokenStrip();
         syncTokenLinks();
+      } else if (location.pathname === '/' && !currentMenuTable()) {
+        syncHomeTicketUI();
+        syncTokenLinks();
+      } else if (location.pathname.startsWith('/track/') && state.activeOrder && state.activeOrder.table === table) {
+        paintTicketStack();
+        syncTokenLinks();
       }
+      return list;
     } catch (_) {
-      // Keep cached tokens visible if the request fails temporarily
+      return Array.isArray(state.tableOrdersByTable[table]) ? state.tableOrdersByTable[table] : [];
     }
   }
 
@@ -382,7 +480,10 @@
   function socketTag() {
     const path = location.pathname;
     if (state.organizer && (path.startsWith('/reception') || path.startsWith('/qrcodes'))) return 'organizer';
-    if (path.startsWith('/track/')) return `order:${state.activeOrderId || ''}`;
+    if (path.startsWith('/track/')) {
+      const tbl = state.activeOrder && state.activeOrder.table ? state.activeOrder.table : '';
+      return `track:${state.activeOrderId || ''}:${tbl}`;
+    }
     if (currentMenuTable()) return `table:${state.table}`;
     return `order:${state.activeOrderId || ''}`;
   }
@@ -390,7 +491,6 @@
   function renderTopbar() {
     const path = location.pathname;
     const isHome = path === '/' && !currentMenuTable();
-    const isMenu = path.startsWith('/track/') || (path === '/' && !isHome);
     const tokenId = activeOrderIdForCurrentContext();
     const cfg = state.boot.config;
     $('#topbar').innerHTML = `
@@ -402,14 +502,14 @@
             <div class="brand-tag">${esc(cfg.cafeSubtitle || cfg.tagline)}</div>
           </div>
         </a>
-        ${isHome ? '' : `
+        ${(tokenId && !state.organizer) || (state.organizer && !isHome) ? `
         <nav class="nav">
-          ${tokenId && !state.organizer ? `<a class="nav-link nav-token-link ${path.startsWith('/track/') ? 'active' : ''}" href="/track/${encodeURIComponent(tokenId)}" data-link>${icon('token', 16)} <span class="nav-text">My token</span></a>` : ''}
+          ${tokenId && !state.organizer ? `<a class="nav-link nav-token-link ${path.startsWith('/track/') ? 'active' : ''}" href="/track/${encodeURIComponent(tokenId)}" data-link>${icon('token', 16)} <span class="nav-text">My ticket</span></a>` : ''}
           ${state.organizer ? `
             <a class="nav-link ${path.startsWith('/reception') ? 'active' : ''}" href="/reception" data-link>${icon('reception', 16)} <span class="nav-text">Reception</span></a>
             <a class="nav-link ${path.startsWith('/qrcodes') ? 'active' : ''}" href="/qrcodes" data-link>${icon('qr', 16)} <span class="nav-text">Table QR</span></a>
             <button class="nav-link" id="signout-btn" type="button" title="Sign out" aria-label="Sign out">${icon('logout', 16)}</button>` : ''}
-        </nav>`}
+        </nav>` : ''}
       </div>`;
     const out = $('#signout-btn');
     if (out) out.addEventListener('click', async () => {
@@ -472,6 +572,7 @@
     const cfg = state.boot.config;
     const title = cfg.cafeSubtitle ? `${esc(cfg.cafeName)} ${esc(cfg.cafeSubtitle)}` : esc(cfg.cafeName);
     const savedCartQty = tableCartCount(state.table);
+    const { btnHtml, chipsHtml } = homeTicketsHtml();
     $('#view').innerHTML = `
       <div class="home-wrap">
         <div class="home-card" id="home-card">
@@ -481,20 +582,20 @@
           <p class="home-tag">${esc(cfg.tagline)}${cfg.address ? ` · ${esc(cfg.address)}` : ''}</p>
           <div class="home-actions">
             <button class="btn btn-primary btn-lg btn-block" id="home-customer" type="button">${icon('menu', 18)} Continue as customer</button>
+            <div id="home-ticket-slot">${btnHtml}</div>
             <button class="btn btn-ghost btn-lg btn-block" id="home-organizer" type="button">${icon('reception', 18)} Staff login</button>
             ${state.organizer ? '<a class="btn btn-dark btn-block" href="/reception" data-link>Open reception</a>' : ''}
           </div>
           ${savedCartQty > 0 ? `<p class="home-table-note">Saved cart on <b>${esc(state.table)}</b> (${savedCartQty} item${savedCartQty > 1 ? 's' : ''})</p>` : ''}
-          ${state.myOrders.length ? `
-            <div class="home-tokens">
-              <span class="th-label">Your tokens</span>
-              <div class="th-list">
-                ${state.myOrders.slice(0, 6).map((o) => `<a class="token-chip" href="/track/${encodeURIComponent(o.id)}" data-link>${esc(o.tokenLabel)} · ${esc(o.table)}</a>`).join('')}
-              </div>
-            </div>` : ''}
+          <div id="home-tokens-slot" style="width:100%">${chipsHtml}</div>
           ${cfg.instagram ? `<a class="ig-link" href="${esc(cfg.instagram)}" target="_blank" rel="noopener noreferrer">${icon('instagram', 15)} ${esc(cfg.instagramHandle || 'Instagram')}</a>` : ''}
         </div>
       </div>`;
+    const tSlot = $('#home-ticket-slot');
+    if (tSlot) tSlot._html = btnHtml;
+    const cSlot = $('#home-tokens-slot');
+    if (cSlot) cSlot._html = chipsHtml;
+    loadTableOrders(state.table);
     $('#home-customer').addEventListener('click', () => {
       state.pickedTable = state.boot.tables.includes(state.table) ? state.table : (state.boot.tables[0] || 'T01');
       $('#home-card').innerHTML = `
@@ -523,7 +624,9 @@
         <p class="home-tag">Staff login</p>
         ${loginFormHtml('/reception', true)}`;
       bindLoginForm('/reception', renderHome);
+      renderBottomNav();
     });
+    renderBottomNav();
   }
 
   function renderLoginGate(redirectTo) {
@@ -551,12 +654,12 @@
       return allItems.filter((i) => i.featured && i.image);
     }
     const catItems = allItems
-      .filter((i) => i.category === state.category)
+      .filter((i) => categoryMatches(i.category, state.category))
       .slice()
       .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || (b.image ? 1 : 0) - (a.image ? 1 : 0));
     if (catItems.length) return catItems;
     const askItems = ((state.boot.config && state.boot.config.askAtCounter) || [])
-      .filter((i) => i.category === state.category)
+      .filter((i) => categoryMatches(i.category, state.category))
       .map((i) => ({ ...i, _ask: true, tags: ['Pasta'] }));
     return askItems;
   }
@@ -591,6 +694,8 @@
   }
 
   function categoryNameFor(id) {
+    const grp = CATEGORY_GROUPS.find((g) => g.id === id);
+    if (grp) return grp.name;
     const c = (state.boot && state.boot.categories || []).find((x) => x.id === id);
     return c ? c.name : '';
   }
@@ -873,7 +978,7 @@
               </button>
               <div class="filter-popover hidden" id="filter-popover" role="dialog" aria-label="Menu filters">
                 <div class="fp-head">
-                  <strong>Filter menu</strong>
+                  <strong>Filter &amp; category</strong>
                   <button class="fp-clear" id="filter-clear" type="button">Clear all</button>
                 </div>
                 <div>
@@ -892,20 +997,29 @@
                     `).join('')}
                   </div>
                 </div>
+                <div>
+                  <div class="fp-section-label">Category</div>
+                  <div class="filter-group" id="filter-cat-group">
+                    <button class="filter-chip ${state.category === 'all' ? 'active' : ''}" data-filter-cat="all" type="button">All</button>
+                    ${state.boot.categories.map((c) => `
+                      <button class="filter-chip ${state.category === c.id ? 'active' : ''}" data-filter-cat="${esc(c.id)}" type="button">${icon(c.icon, 13)} ${esc(c.name)}</button>
+                    `).join('')}
+                  </div>
+                </div>
                 <div class="fp-foot">
                   <button class="btn btn-dark btn-sm" id="filter-done" type="button">Done</button>
                 </div>
               </div>
             </div>
-            <button class="btn btn-ghost" id="open-cart-btn" type="button">${icon('cart', 16)} <b id="ctrl-cart-count">${cartCount()}</b></button>
           </div>
-          <div class="category-rail" id="category-rail">
-            <button class="cat-chip ${state.category === 'all' ? 'active' : ''}" data-cat="all" type="button">${icon('bamboo', 18)} All</button>
-            ${state.boot.categories.map((c) => `
-              <button class="cat-chip ${state.category === c.id ? 'active' : ''}" data-cat="${esc(c.id)}" type="button">
-                ${icon(c.icon, 19)}${esc(c.name)}
+          <div class="category-rail compact-rail" id="category-rail">
+            <button class="cat-chip ${activeGroupTabId(state.category) === 'all' ? 'active' : ''}" data-cat="all" type="button">${icon('bamboo', 16)} All</button>
+            ${CATEGORY_GROUPS.map((g) => `
+              <button class="cat-chip ${activeGroupTabId(state.category) === g.id ? 'active' : ''}" data-cat="${esc(g.id)}" type="button">
+                ${icon(g.icon, 16)} ${esc(g.name)}
               </button>`).join('')}
           </div>
+          <div class="active-filters hidden" id="active-filters"></div>
         </div>
         <div id="menu-token-strip"></div>
 
@@ -965,9 +1079,7 @@
       const btn = e.target.closest('[data-cat]');
       if (!btn || state.category === btn.dataset.cat) return;
       state.category = btn.dataset.cat;
-      $('#category-rail').querySelectorAll('[data-cat]').forEach((el) => {
-        el.classList.toggle('active', el.dataset.cat === state.category);
-      });
+      syncFilterUI();
       btn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
       syncSpotlightForCategory();
       renderMenuCards();
@@ -985,7 +1097,9 @@
     $('#filter-clear').addEventListener('click', () => {
       state.filter = 'all';
       state.maxPrice = null;
+      state.category = 'all';
       syncFilterUI();
+      syncSpotlightForCategory();
       renderMenuCards();
     });
     $('#filter-type-group').addEventListener('click', (e) => {
@@ -1004,9 +1118,28 @@
       syncFilterUI();
       renderMenuCards();
     });
+    $('#filter-cat-group').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-filter-cat]');
+      if (!btn || state.category === btn.dataset.filterCat) return;
+      state.category = btn.dataset.filterCat;
+      syncFilterUI();
+      syncSpotlightForCategory();
+      renderMenuCards();
+    });
+    $('#active-filters').addEventListener('click', (e) => {
+      const rm = e.target.closest('[data-clear-filter]');
+      if (!rm) return;
+      const key = rm.dataset.clearFilter;
+      if (key === 'type') state.filter = 'all';
+      else if (key === 'price') state.maxPrice = null;
+      else if (key === 'cat') state.category = 'all';
+      else if (key === 'all') { state.filter = 'all'; state.maxPrice = null; state.category = 'all'; }
+      syncFilterUI();
+      syncSpotlightForCategory();
+      renderMenuCards();
+    });
     syncFilterUI();
     bindSpotlight();
-    $('#open-cart-btn').addEventListener('click', openCartDrawer);
     renderMenuCards();
     renderCartBar();
     renderBottomNav();
@@ -1022,6 +1155,13 @@
   }
 
   function syncFilterUI() {
+    const tabId = activeGroupTabId(state.category);
+    const rail = $('#category-rail');
+    if (rail) {
+      rail.querySelectorAll('[data-cat]').forEach((el) => {
+        el.classList.toggle('active', el.dataset.cat === tabId);
+      });
+    }
     const typeGroup = $('#filter-type-group');
     if (typeGroup) {
       typeGroup.querySelectorAll('[data-filter]').forEach((el) => {
@@ -1035,7 +1175,14 @@
         el.classList.toggle('active', val === state.maxPrice);
       });
     }
-    const activeCount = (state.filter !== 'all' ? 1 : 0) + (state.maxPrice !== null ? 1 : 0);
+    const catGroup = $('#filter-cat-group');
+    if (catGroup) {
+      catGroup.querySelectorAll('[data-filter-cat]').forEach((el) => {
+        el.classList.toggle('active', el.dataset.filterCat === state.category);
+      });
+    }
+    const hasSpecificCat = state.category !== 'all' && !state.category.startsWith('group:');
+    const activeCount = (state.filter !== 'all' ? 1 : 0) + (state.maxPrice !== null ? 1 : 0) + (hasSpecificCat ? 1 : 0);
     const btn = $('#filter-btn');
     if (btn) btn.classList.toggle('has-active', activeCount > 0);
     const badge = $('#filter-badge');
@@ -1044,13 +1191,31 @@
       badge.classList.toggle('hidden', activeCount === 0);
     }
     const clear = $('#filter-clear');
-    if (clear) clear.disabled = activeCount === 0;
+    if (clear) clear.disabled = activeCount === 0 && state.category === 'all';
+    const af = $('#active-filters');
+    if (af) {
+      const pills = [];
+      if (state.filter !== 'all') {
+        const lbl = { special: 'Special', hot: 'Hot', cold: 'Cold' }[state.filter] || state.filter;
+        pills.push(`<button class="af-chip" type="button" data-clear-filter="type">${esc(lbl)} ${icon('close', 12)}</button>`);
+      }
+      if (state.maxPrice !== null) {
+        pills.push(`<button class="af-chip" type="button" data-clear-filter="price">Under ₹${state.maxPrice} ${icon('close', 12)}</button>`);
+      }
+      if (hasSpecificCat) {
+        pills.push(`<button class="af-chip" type="button" data-clear-filter="cat">${esc(categoryNameFor(state.category))} ${icon('close', 12)}</button>`);
+      }
+      af.classList.toggle('hidden', !pills.length);
+      af.innerHTML = pills.length
+        ? `${pills.join('')}${pills.length > 1 ? '<button class="af-clear" type="button" data-clear-filter="all">Clear</button>' : ''}`
+        : '';
+    }
   }
 
   function filteredItems() {
     const q = state.search.trim().toLowerCase();
     return state.boot.items.filter((item) => {
-      if (state.category !== 'all' && item.category !== state.category) return false;
+      if (!categoryMatches(item.category, state.category)) return false;
       if (state.filter === 'special' && !item.tags.some((t) => /special|bestseller/i.test(t))) return false;
       if (state.filter === 'hot' && !item.tags.some((t) => /hot/i.test(t))) return false;
       if (state.filter === 'cold' && !item.tags.some((t) => /cold|iced/i.test(t))) return false;
@@ -1065,7 +1230,7 @@
     if (!ask.length || state.filter !== 'all' || state.maxPrice !== null) return [];
     const q = state.search.trim().toLowerCase();
     return ask.filter((item) => {
-      if (state.category !== 'all' && item.category !== state.category) return false;
+      if (!categoryMatches(item.category, state.category)) return false;
       if (q && !`${item.name} ${item.description}`.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -1177,9 +1342,14 @@
     const list = filteredItems();
     const askList = filteredAskItems();
     const totalShown = list.length + askList.length;
+    const grp = CATEGORY_GROUPS.find((g) => g.id === state.category);
     const cat = state.boot.categories.find((c) => c.id === state.category);
     const filtering = state.category !== 'all' || state.filter !== 'all' || state.maxPrice !== null || state.search.trim().length > 0;
-    $('#section-title').innerHTML = cat ? `${icon(cat.icon, 21)} ${esc(cat.name)}` : `${icon('bamboo', 21)} Menu`;
+    $('#section-title').innerHTML = cat
+      ? `${icon(cat.icon, 21)} ${esc(cat.name)}`
+      : grp
+        ? `${icon(grp.icon, 21)} ${esc(grp.name)}`
+        : `${icon('bamboo', 21)} Menu`;
     $('#section-count').textContent = `${totalShown} item${totalShown === 1 ? '' : 's'}`;
     const ctrlCount = $('#ctrl-cart-count');
     if (ctrlCount) ctrlCount.textContent = cartCount();
@@ -1455,14 +1625,15 @@
     const root = $('#bottom-nav');
     if (!root) return;
     const path = location.pathname;
-    const isHome = path === '/' && !currentMenuTable();
-    const hide = isHome || path.startsWith('/reception') || path.startsWith('/qrcodes');
+    const showingLogin = Boolean($('#view .login-form'));
+    const hide = showingLogin || path.startsWith('/reception') || path.startsWith('/qrcodes');
     if (hide) { root.innerHTML = ''; return; }
 
     const count = cartCount();
     const totalText = count ? money(cartTotal()) : '';
     const onTrack = path.startsWith('/track/');
-    const onMenu = !onTrack;
+    const onMenu = Boolean(currentMenuTable());
+    const ticketCount = currentTicketCountForContext();
 
     let nav = root.querySelector('.bottom-nav');
     if (!nav) {
@@ -1476,21 +1647,31 @@
             </button>
             <span class="bn-total" id="bn-total"></span>
           </div>
-          <button class="bn-tab" id="bn-token" type="button">${icon('token', 20)}<span>My token</span></button>
+          <button class="bn-tab" id="bn-token" type="button">
+            <span class="bn-icon-wrap">${icon('token', 20)}<span class="bn-ticket-badge hidden" id="bn-ticket-badge">0</span></span>
+            <span>My ticket</span>
+          </button>
         </nav>`;
       nav = root.querySelector('.bottom-nav');
       $('#bn-menu', nav).addEventListener('click', () => {
-        if (!currentMenuTable()) {
-          navigate(`/?table=${encodeURIComponent(state.table)}`);
-        } else {
+        if (currentMenuTable()) {
           window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
         }
+        const targetTable = location.pathname.startsWith('/track/') && state.activeOrder
+          ? state.activeOrder.table
+          : state.table;
+        navigate(`/?table=${encodeURIComponent(targetTable)}`);
       });
       $('#bn-cart', nav).addEventListener('click', openCartDrawer);
       $('#bn-token', nav).addEventListener('click', () => {
+        if (location.pathname.startsWith('/track/')) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
         const targetId = activeOrderIdForCurrentContext();
         if (targetId) navigate(`/track/${encodeURIComponent(targetId)}`);
-        else toast('Place an order to view your token');
+        else toast('Place an order to view your ticket');
       });
     }
 
@@ -1503,6 +1684,11 @@
       badge.textContent = String(count);
       badge.classList.toggle('hidden', count === 0);
     }
+    const ticketBadge = $('#bn-ticket-badge', nav);
+    if (ticketBadge) {
+      ticketBadge.textContent = String(ticketCount);
+      ticketBadge.classList.toggle('hidden', ticketCount === 0);
+    }
     const totEl = $('#bn-total', nav);
     if (totEl && totEl.textContent !== totalText) totEl.textContent = totalText;
   }
@@ -1510,29 +1696,7 @@
   function renderCartBar() {
     renderBottomNav();
     const wrap = $('#cart-bar');
-    if (!wrap) return;
-    const count = cartCount();
-    if (!count || location.pathname.startsWith('/reception') || location.pathname.startsWith('/qrcodes') || location.pathname.startsWith('/track/')) {
-      wrap.innerHTML = '';
-      return;
-    }
-    const existing = wrap.querySelector('.cart-bar');
-    if (existing) {
-      const qtyEl = existing.querySelector('.cb-qty');
-      if (qtyEl) qtyEl.textContent = count;
-      const textEl = existing.querySelector('.cb-text');
-      if (textEl) textEl.innerHTML = `${count} item${count > 1 ? 's' : ''} <small>${money(cartTotal())}</small>`;
-      return;
-    }
-    wrap.innerHTML = `
-      <div class="cart-bar-wrap">
-        <div class="cart-bar">
-          <div class="cb-qty">${count}</div>
-          <div class="cb-text">${count} item${count > 1 ? 's' : ''} <small>${money(cartTotal())}</small></div>
-          <button class="btn btn-primary" id="cart-bar-btn" type="button">Order ${icon('arrow', 15)}</button>
-        </div>
-      </div>`;
-    $('#cart-bar-btn').addEventListener('click', openCartDrawer);
+    if (wrap) wrap.innerHTML = '';
   }
 
   function openCartDrawer() {
@@ -1814,29 +1978,19 @@
     ['served', 'Served', 'sparkle'],
   ];
 
-  async function renderTicket() {
-    $('#cart-bar').innerHTML = '';
-    const id = state.activeOrderId;
-    $('#view').innerHTML = `<div class="container ticket-page"><div class="ticket-wrap"><div class="empty-state"><div class="big">${icon('clock', 48)}</div><h3>Loading…</h3></div></div></div>`;
-    try {
-      const { order } = await api(`/api/orders/${encodeURIComponent(id)}`);
-      state.activeOrder = order;
-      paintTicket(order);
-    } catch (err) {
-      $('#view').innerHTML = `
-        <div class="container ticket-page"><div class="ticket-wrap">
-          <div class="ticket-card"><div class="ticket-body empty-state">
-            <div class="big">${icon('ticketEmpty', 48)}</div><h3>Token not found</h3>
-            <div style="margin-top:18px"><a class="btn btn-primary" href="/" data-link>Menu</a></div>
-          </div></div>
-        </div></div>`;
-    }
+  function ticketStackOrders(primary) {
+    if (!primary) return [];
+    const map = new Map();
+    const cached = Array.isArray(state.tableOrdersByTable[primary.table]) ? state.tableOrdersByTable[primary.table] : [];
+    for (const o of cached) map.set(o.id, o);
+    map.set(primary.id, primary);
+    const others = [...map.values()]
+      .filter((o) => o.id !== primary.id)
+      .sort(orderSortDesc);
+    return [primary, ...others];
   }
 
-  function paintTicket(order) {
-    const sig = JSON.stringify(order);
-    const existingCard = $('#view').querySelector('.ticket-card');
-    if (existingCard && existingCard._sig === sig) return;
+  function expandedTicketCardHtml(order, isPrimary = false) {
     const info = { ...(STATUS_INFO[order.status] || STATUS_INFO.new) };
     if (order.status === 'called') {
       info.sub = order.fulfillment === 'counter'
@@ -1845,76 +1999,184 @@
     }
     const stepIndex = TIMELINE.findIndex(([s]) => s === order.status);
     const msg = `Table ${esc(order.table)}${order.customerName ? ` · ${esc(order.customerName)}` : ''} · ${order.fulfillment === 'counter' ? 'Show this token at the counter.' : 'We will serve you at your table.'}`;
-    $('#view').innerHTML = `
-      <div class="container ticket-page">
-        <div class="ticket-wrap">
-          <div class="ticket-topbar">
-            <a class="btn btn-ghost btn-sm" href="/" data-link>${icon('back', 15)} Home</a>
-            ${state.myOrders.length > 1 ? `<span class="tt-count">${state.myOrders.length} tokens</span>` : ''}
-          </div>
-          <div class="ticket-card">
-            <div class="ticket-top">
-              <div class="ticket-kicker">${esc(state.boot.config.cafeName)} · Token</div>
-              <div class="ticket-token">${esc(order.tokenLabel)}</div>
-              <div class="ticket-sub">${msg}</div>
-            </div>
-            <div class="ticket-status-banner ${info.cls}">
-              <span class="tsb-icon">${icon(info.icon, 22)}</span>
-              <div><strong>${info.title}</strong><small>${info.sub}</small></div>
-            </div>
-            <div class="timeline">
-              ${TIMELINE.map(([s, label, ic], i) => `
-                <div class="tl-step ${i < stepIndex ? 'done' : i === stepIndex ? 'current' : ''}">
-                  <div class="tl-dot">${i <= stepIndex ? icon(ic, 15) : '·'}</div>
-                  <div class="tl-label">${label}</div>
-                </div>`).join('')}
-            </div>
-            <div class="ticket-body">
-              <div class="ticket-meta">
-                <div class="meta-box"><small>Table</small><b>${esc(order.table)}</b></div>
-                <div class="meta-box"><small>Service</small><b>${order.fulfillment === 'counter' ? 'Counter' : 'Table'}</b></div>
-                <div class="meta-box"><small>Time</small><b>~${order.estimatedMinutes} min</b></div>
-              </div>
-              <div class="ticket-items">
-                ${order.items.map((it) => `
-                  <div class="ticket-item">
-                    <div><b>${it.quantity} × ${esc(it.name)}</b>
-                      ${it.options && it.options.length ? `<small>${esc(it.options.map((o) => o.label).join(' · '))}</small>` : ''}
-                      ${it.notes ? `<small>Note: ${esc(it.notes)}</small>` : ''}
-                    </div>
-                    <b>${money(it.lineTotal)}</b>
-                  </div>`).join('')}
-                <div class="ticket-item" style="border-top:1px dashed var(--line);margin-top:8px;padding-top:11px">
-                  <b>Total <span class="status-pill ${order.payment && order.payment.status === 'paid' ? 'status-ready' : 'status-preparing'}" style="margin-left:6px">${order.payment && order.payment.status === 'paid' ? `${icon('check', 11)} Paid` : 'Pay at counter'}</span></b>
-                  <b>${money(order.total)}</b>
-                </div>
-              </div>
-              <div class="ticket-actions">
-                <button class="btn btn-ghost" id="bell-btn" type="button" ${['served', 'cancelled'].includes(order.status) ? 'disabled' : ''}>${icon('bell', 16)} Bell</button>
-                <button class="btn btn-ghost" id="print-token" type="button">${icon('print', 16)} Print</button>
-                <a class="btn btn-dark" href="/?table=${encodeURIComponent(order.table)}" data-link style="margin-left:auto">${icon('plus', 16)} Order</a>
-              </div>
-            </div>
-          </div>
-          ${state.myOrders.length > 1 ? `
-            <div class="token-history">
-              <span class="th-label">Your tokens</span>
-              <div class="th-list">
-                ${state.myOrders.map((o) => `<a class="token-chip ${o.id === order.id ? 'active' : ''}" href="/track/${encodeURIComponent(o.id)}" data-link>${esc(o.tokenLabel)} · ${esc(o.table)}</a>`).join('')}
-              </div>
-            </div>` : ''}
+    const items = Array.isArray(order.items) ? order.items : [];
+    const est = order.estimatedMinutes || state.boot.config.estimatedPrepMinutes || 12;
+    return `
+      <article class="ticket-card ${isPrimary ? 'primary' : 'stacked-expanded'}" data-ticket-id="${esc(order.id)}">
+        <div class="ticket-top">
+          ${!isPrimary ? `<button class="ticket-collapse-btn" type="button" data-ticket-toggle="${esc(order.id)}" aria-label="Collapse ticket">${icon('chevron', 16)}</button>` : ''}
+          <div class="ticket-kicker">${esc(state.boot.config.cafeName)} · Token</div>
+          <div class="ticket-token">${esc(order.tokenLabel)}</div>
+          <div class="ticket-sub">${msg}</div>
         </div>
-      </div>`;
+        <div class="ticket-status-banner ${info.cls}">
+          <span class="tsb-icon">${icon(info.icon, 22)}</span>
+          <div><strong>${info.title}</strong><small>${info.sub}</small></div>
+        </div>
+        <div class="timeline">
+          ${TIMELINE.map(([s, label, ic], i) => `
+            <div class="tl-step ${i < stepIndex ? 'done' : i === stepIndex ? 'current' : ''}">
+              <div class="tl-dot">${i <= stepIndex ? icon(ic, 15) : '·'}</div>
+              <div class="tl-label">${label}</div>
+            </div>`).join('')}
+        </div>
+        <div class="ticket-body">
+          <div class="ticket-meta">
+            <div class="meta-box"><small>Table</small><b>${esc(order.table)}</b></div>
+            <div class="meta-box"><small>Service</small><b>${order.fulfillment === 'counter' ? 'Counter' : 'Table'}</b></div>
+            <div class="meta-box"><small>Time</small><b>~${est} min</b></div>
+          </div>
+          <div class="ticket-items">
+            ${items.map((it) => `
+              <div class="ticket-item">
+                <div><b>${it.quantity} × ${esc(it.name)}</b>
+                  ${it.options && it.options.length ? `<small>${esc(it.options.map((o) => o.label).join(' · '))}</small>` : ''}
+                  ${it.notes ? `<small>Note: ${esc(it.notes)}</small>` : ''}
+                </div>
+                <b>${money(it.lineTotal)}</b>
+              </div>`).join('')}
+            <div class="ticket-item" style="border-top:1px dashed var(--line);margin-top:8px;padding-top:11px">
+              <b>Total <span class="status-pill ${order.payment && order.payment.status === 'paid' ? 'status-ready' : 'status-preparing'}" style="margin-left:6px">${order.payment && order.payment.status === 'paid' ? `${icon('check', 11)} Paid` : 'Pay at counter'}</span></b>
+              <b>${money(order.total)}</b>
+            </div>
+          </div>
+          <div class="ticket-actions">
+            <button class="btn btn-ghost" data-bell-order="${esc(order.id)}" type="button" ${['served', 'cancelled'].includes(order.status) ? 'disabled' : ''}>${icon('bell', 16)} Bell</button>
+            <button class="btn btn-ghost" data-print-order="${esc(order.id)}" type="button">${icon('print', 16)} Print</button>
+            <a class="btn btn-dark" href="/?table=${encodeURIComponent(order.table)}" data-link style="margin-left:auto">${icon('plus', 16)} Order</a>
+          </div>
+        </div>
+      </article>`;
+  }
 
-    const card = $('#view').querySelector('.ticket-card');
-    if (card) card._sig = sig;
-    $('#bell-btn').addEventListener('click', async () => {
-      try {
-        await api(`/api/orders/${encodeURIComponent(order.id)}/bell`, { method: 'POST', body: '{}' });
-        toast('Notified', 'success');
-      } catch (err) { toast(err.message, 'error'); }
-    });
-    $('#print-token').addEventListener('click', () => window.print());
+  function compactTicketCardHtml(order) {
+    const items = Array.isArray(order.items) ? order.items : [];
+    const summary = items.slice(0, 3).map((it) => `${it.quantity} × ${it.name}`).join(' · ')
+      + (items.length > 3 ? ` +${items.length - 3} more` : '');
+    const isPaid = order.payment && order.payment.status === 'paid';
+    return `
+      <article class="ticket-card stacked status-${esc(order.status)}" data-ticket-id="${esc(order.id)}">
+        <button class="tc-compact-head" type="button" data-ticket-toggle="${esc(order.id)}" aria-expanded="false">
+          <div class="tc-compact-left">
+            <span class="tc-token">${esc(order.tokenLabel)}</span>
+            <div class="tc-meta">
+              <div class="tc-meta-top">
+                <span class="status-pill status-${esc(order.status)}">${esc(LABELS[order.status] || order.status)}</span>
+                <span class="chip ${isPaid ? 'paid' : 'due'}">${isPaid ? `${icon('check', 11)} Paid` : 'Pay at counter'}</span>
+              </div>
+              <small class="tc-summary">${summary ? esc(summary) : 'Order items'}</small>
+            </div>
+          </div>
+          <div class="tc-compact-right">
+            <b class="tc-total">${money(order.total)}</b>
+            <small class="tc-time">${order.createdAt ? fmtTime(order.createdAt) : ''}</small>
+            <span class="tc-expand">${icon('chevron', 16)}</span>
+          </div>
+        </button>
+      </article>`;
+  }
+
+  async function renderTicket() {
+    $('#cart-bar').innerHTML = '';
+    const id = state.activeOrderId;
+    $('#view').innerHTML = `<div class="container ticket-page"><div class="ticket-wrap"><div class="empty-state"><div class="big">${icon('clock', 48)}</div><h3>Loading…</h3></div></div></div>`;
+    try {
+      const { order } = await api(`/api/orders/${encodeURIComponent(id)}`);
+      state.activeOrder = order;
+      const existingCached = Array.isArray(state.tableOrdersByTable[order.table]) ? state.tableOrdersByTable[order.table] : [];
+      const merged = [order, ...existingCached.filter((o) => o.id !== order.id)].sort(orderSortDesc).slice(0, 12);
+      saveTableOrdersCache(order.table, merged);
+      if (state.table === order.table) state.tableOrders = merged;
+      paintTicket(order);
+      syncTokenLinks();
+      renderBottomNav();
+      const tag = socketTag();
+      if (state.socketTag !== tag) {
+        state.socketTag = tag;
+        connectEvents();
+      }
+      loadTableOrders(order.table);
+    } catch (err) {
+      $('#view').innerHTML = `
+        <div class="container ticket-page"><div class="ticket-wrap">
+          <div class="ticket-card"><div class="ticket-body empty-state">
+            <div class="big">${icon('ticketEmpty', 48)}</div><h3>Token not found</h3>
+            <div style="margin-top:18px"><a class="btn btn-primary" href="/" data-link>Home</a></div>
+          </div></div>
+        </div></div>`;
+    }
+  }
+
+  function paintTicketStack() {
+    if (state.activeOrder) paintTicket(state.activeOrder);
+  }
+
+  function paintTicket(order) {
+    const stack = ticketStackOrders(order);
+    const otherTables = state.myOrders.filter((o) => o.table !== order.table);
+    const expandedKey = [...state.expandedTicketIds].sort().join(',');
+    const sig = JSON.stringify(stack) + '|' + expandedKey + '|' + otherTables.map((o) => o.id).join(',');
+    const existingWrap = $('#view').querySelector('.ticket-wrap');
+    if (existingWrap && existingWrap._sig === sig) return;
+
+    const activeCount = stack.filter((o) => !['served', 'cancelled'].includes(o.status)).length;
+    const html = `
+      <div class="ticket-topbar">
+        <a class="btn btn-ghost btn-sm" href="/" data-link>${icon('back', 15)} Home</a>
+        <span class="tt-count">${esc(order.table)} · ${stack.length} ${stack.length === 1 ? 'ticket' : 'tickets'}${activeCount > 1 ? ` (${activeCount} active)` : ''}</span>
+        <a class="btn btn-primary btn-sm" href="/?table=${encodeURIComponent(order.table)}" data-link>${icon('plus', 14)} Order</a>
+      </div>
+      <div class="ticket-stack-list">
+        ${stack.map((o, idx) => {
+          const isPrimary = idx === 0;
+          const isExpanded = isPrimary || state.expandedTicketIds.has(o.id);
+          return isExpanded ? expandedTicketCardHtml(o, isPrimary) : compactTicketCardHtml(o);
+        }).join('')}
+      </div>
+      ${otherTables.length ? `
+        <div class="token-history">
+          <span class="th-label">Other tables</span>
+          <div class="th-list">
+            ${otherTables.slice(0, 8).map((o) => `<a class="token-chip" href="/track/${encodeURIComponent(o.id)}" data-link>${esc(o.tokenLabel)} · ${esc(o.table)}</a>`).join('')}
+          </div>
+        </div>` : ''}`;
+
+    let wrap = existingWrap;
+    if (wrap) {
+      wrap.innerHTML = html;
+    } else {
+      $('#view').innerHTML = `<div class="container ticket-page"><div class="ticket-wrap">${html}</div></div>`;
+      wrap = $('#view').querySelector('.ticket-wrap');
+    }
+    if (wrap) {
+      wrap._sig = sig;
+      if (!wrap._bound) {
+        wrap._bound = true;
+        wrap.addEventListener('click', async (e) => {
+          const toggle = e.target.closest('[data-ticket-toggle]');
+          if (toggle) {
+            const tid = toggle.dataset.ticketToggle;
+            if (state.expandedTicketIds.has(tid)) state.expandedTicketIds.delete(tid);
+            else state.expandedTicketIds.add(tid);
+            paintTicketStack();
+            return;
+          }
+          const bellBtn = e.target.closest('[data-bell-order]');
+          if (bellBtn) {
+            const oid = bellBtn.dataset.bellOrder;
+            try {
+              await api(`/api/orders/${encodeURIComponent(oid)}/bell`, { method: 'POST', body: '{}' });
+              toast('Notified', 'success');
+            } catch (err) { toast(err.message, 'error'); }
+            return;
+          }
+          if (e.target.closest('[data-print-order]')) {
+            window.print();
+          }
+        });
+      }
+    }
+    syncTokenLinks();
   }
 
   // ---------- Reception dashboard ----------
@@ -2332,7 +2594,7 @@
     if (!order || !order.table) return;
     const prev = Array.isArray(state.tableOrdersByTable[order.table]) ? state.tableOrdersByTable[order.table] : [];
     const next = [order, ...prev.filter((o) => o.id !== order.id)]
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || (b.tokenNumber || 0) - (a.tokenNumber || 0))
+      .sort(orderSortDesc)
       .slice(0, 12);
     saveTableOrdersCache(order.table, next);
     if (order.table === state.table) {
@@ -2340,7 +2602,15 @@
       if (currentMenuTable() === order.table) {
         renderMenuTokenStrip();
         syncTokenLinks();
+      } else if (location.pathname === '/' && !currentMenuTable()) {
+        syncHomeTicketUI();
+        syncTokenLinks();
       }
+    }
+    if (location.pathname.startsWith('/track/') && state.activeOrder && state.activeOrder.table === order.table) {
+      if (state.activeOrder.id === order.id) state.activeOrder = order;
+      paintTicketStack();
+      syncTokenLinks();
     }
   }
 
@@ -2396,7 +2666,10 @@
     const tag = socketTag();
     let qs;
     if (tag === 'organizer') qs = 'organizer=1';
-    else if (tag.startsWith('table:')) qs = `table=${encodeURIComponent(state.table)}`;
+    else if (tag.startsWith('track:')) {
+      const tbl = state.activeOrder && state.activeOrder.table ? state.activeOrder.table : '';
+      qs = `order=${encodeURIComponent(state.activeOrderId || '')}${tbl ? `&table=${encodeURIComponent(tbl)}` : ''}`;
+    } else if (tag.startsWith('table:')) qs = `table=${encodeURIComponent(state.table)}`;
     else qs = `order=${encodeURIComponent(state.activeOrderId || '')}`;
     const ws = new WebSocket(`${proto}//${location.host}/api/events?${qs}`);
     eventSocket = ws;
@@ -2453,8 +2726,10 @@
       else if (location.pathname.startsWith('/track/') && state.activeOrderId) {
         api(`/api/orders/${encodeURIComponent(state.activeOrderId)}`).then(({ order }) => {
           state.activeOrder = order;
-          if ($('#view').querySelector('.ticket-card')) paintTicket(order);
+          syncTableOrderEvent(order);
+          if ($('#view').querySelector('.ticket-wrap')) paintTicketStack();
         }).catch(() => {});
+        if (state.activeOrder && state.activeOrder.table) loadTableOrders(state.activeOrder.table);
       } else if (currentMenuTable()) {
         loadTableOrders(state.table);
       }
